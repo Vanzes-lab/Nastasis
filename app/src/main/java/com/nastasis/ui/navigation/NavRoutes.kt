@@ -1,6 +1,8 @@
 package com.nastasis.ui.navigation
 
 import android.net.Uri
+import java.time.LocalDate
+import java.time.LocalTime
 
 object NavRoutes {
     const val SPLASH = "splash"
@@ -9,9 +11,14 @@ object NavRoutes {
     const val CLIENT_NOT_LINKED = "client_not_linked"
     const val MASTER_CALENDAR = "master_calendar"
     const val CLIENT_CALENDAR = "client_calendar"
+    const val CREATE_BOOKING = "create_booking/{date}/{time}"
 
     fun roleSelection(email: String): String {
         val encodedEmail = Uri.encode(email)
         return "role_selection/$encodedEmail"
+    }
+
+    fun createBooking(date: LocalDate, time: LocalTime): String {
+        return "create_booking/$date/$time"
     }
 }

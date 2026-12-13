@@ -74,9 +74,6 @@ class MasterCalendarViewModel @Inject constructor(
         initialValue = emptyList()
     )
 
-    /**
-     * Поток информации и слотов для выбранного дня в BottomSheet
-     */
     val dayScheduleState: StateFlow<DayScheduleState?> = combine(
         selectedDate,
         masterUuidFlow
@@ -152,7 +149,7 @@ class MasterCalendarViewModel @Inject constructor(
         val masterSchedulesByDayOfWeek = masterSchedules.associateBy { it.dayOfWeek }
         val exceptionsByDate = exceptions.associateBy { it.exceptionDate }
         val activeSchedulesByDate = schedules
-            .filter { it.status == "Active" && !it.isDeleted }
+            .filter { (it.status == "Active" || it.status == "Draft") && !it.isDeleted }
             .groupBy { it.date }
 
         for (day in 1..daysInMonth) {
@@ -221,15 +218,13 @@ class MasterCalendarViewModel @Inject constructor(
             )
         }
 
-        val activeBookings = schedules.filter { it.status == "Active" && !it.isDeleted }
+        val activeBookings = schedules.filter { (it.status == "Active" || it.status == "Draft") && !it.isDeleted }
         val slots = mutableListOf<TimeSlotUiModel>()
 
         var currentSlotStart = startTime
         while (currentSlotStart.isBefore(endTime)) {
             val currentSlotEnd = currentSlotStart.plusMinutes(30)
 
-            // Пересечение слота [currentSlotStart, currentSlotEnd) с бронью [bookingStart, bookingEnd):
-            // currentSlotStart < bookingEnd && currentSlotEnd > bookingStart
             val booking = activeBookings.find { schedule ->
                 val bookingStart = schedule.time
                 val bookingEnd = bookingStart.plusMinutes(schedule.duration.toLong())
@@ -247,7 +242,7 @@ class MasterCalendarViewModel @Inject constructor(
                         time = currentSlotStart,
                         isAvailable = false,
                         schedule = booking,
-                        clientName = clientName,
+                        clientName = if (booking.status == "Draft") "[Черновик] $clientName" else clientName,
                         procedureName = procedureName
                     )
                 )

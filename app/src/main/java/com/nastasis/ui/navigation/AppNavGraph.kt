@@ -21,6 +21,7 @@ import com.nastasis.data.sync.SessionState
 import com.nastasis.data.sync.UserRole
 import com.nastasis.data.sync.UserSessionManager
 import com.nastasis.ui.auth.*
+import com.nastasis.ui.booking.CreateBookingScreen
 import com.nastasis.ui.calendar.ClientCalendarScreen
 import com.nastasis.ui.calendar.MasterCalendarScreen
 
@@ -130,6 +131,23 @@ fun AppNavGraph(
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
+                },
+                onNavigateToCreateBooking = { date, time ->
+                    navController.navigate(NavRoutes.createBooking(date, time))
+                }
+            )
+        }
+
+        composable(
+            route = NavRoutes.CREATE_BOOKING,
+            arguments = listOf(
+                navArgument("date") { type = NavType.StringType },
+                navArgument("time") { type = NavType.StringType }
+            )
+        ) {
+            CreateBookingScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }

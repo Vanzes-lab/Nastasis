@@ -1,6 +1,5 @@
 package com.nastasis.ui.calendar
 
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,10 +33,11 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nastasis.ui.calendar.model.CalendarDayUiModel
-import com.nastasis.ui.calendar.model.DayScheduleState
 import com.nastasis.ui.calendar.model.DayType
 import com.nastasis.ui.calendar.model.TimeSlotUiModel
 import com.nastasis.ui.component.AppScaffold
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -45,9 +45,9 @@ import java.util.Locale
 @Composable
 fun MasterCalendarScreen(
     onLogoutClick: () -> Unit,
+    onNavigateToCreateBooking: (LocalDate, LocalTime) -> Unit,
     viewModel: MasterCalendarViewModel = hiltViewModel()
 ) {
-    val context = LocalContext.current
     val currentMonth by viewModel.currentMonth.collectAsStateWithLifecycle()
     val calendarDays by viewModel.calendarDays.collectAsStateWithLifecycle()
     val selectedDate by viewModel.selectedDate.collectAsStateWithLifecycle()
@@ -207,7 +207,6 @@ fun MasterCalendarScreen(
                             )
                         }
                         else -> {
-                            // Сетка 30-минутных слотов
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -228,7 +227,7 @@ fun MasterCalendarScreen(
                                 }
                             }
 
-                            // Нижняя кнопка "Записать клиента"
+                            // Кнопка "Записать клиента"
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -238,11 +237,8 @@ fun MasterCalendarScreen(
                                 Button(
                                     onClick = {
                                         selectedSlotTime?.let { time ->
-                                            Toast.makeText(
-                                                context,
-                                                "Открытие экрана записи на $time",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
+                                            viewModel.dismissBottomSheet()
+                                            onNavigateToCreateBooking(date, time)
                                         }
                                     },
                                     enabled = (selectedSlotTime != null),
@@ -267,6 +263,69 @@ fun MasterCalendarScreen(
 }
 
 @Composable
+fun CalendarDayCell(
+    model: CalendarDayUiModel,
+    onDayClick: (LocalDate) -> Unit
+) {
+    if (model.date == null || model.dayOfMonth == null) {
+        Box(modifier = Modifier.aspectRatio(1f))
+        return
+    }
+
+    val backgroundColor = when (model.dayType) {
+        DayType.DAY_OFF -> MaterialTheme.colorScheme.surfaceContainerHigh
+        DayType.HAS_BOOKINGS -> MaterialTheme.colorScheme.primaryContainer
+        DayType.WORKING_DAY -> Color.Transparent
+    }
+
+    val textColor = when (model.dayType) {
+        DayType.DAY_OFF -> MaterialTheme.colorScheme.outline
+        DayType.HAS_BOOKINGS -> MaterialTheme.colorScheme.onPrimaryContainer
+        DayType.WORKING_DAY -> MaterialTheme.colorScheme.onSurface
+    }
+
+    val border = if (model.isToday) {
+        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+    } else null
+
+    Box(
+        modifier = Modifier
+            .aspectRatio(1f)
+            .clip(CircleShape)
+            .background(backgroundColor)
+            .then(
+                if (border != null) Modifier.border(border, CircleShape) else Modifier
+            )
+            .clickable {
+                onDayClick(model.date)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = model.dayOfMonth.toString(),
+                fontSize = 15.sp,
+                fontWeight = if (model.isToday || model.dayType == DayType.HAS_BOOKINGS) FontWeight.Bold else FontWeight.Normal,
+                color = textColor
+            )
+
+            if (model.dayType == DayType.HAS_BOOKINGS) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Box(
+                    modifier = Modifier
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun TimeSlotRow(
     slot: TimeSlotUiModel,
     isSelected: Boolean,
@@ -275,13 +334,15 @@ fun TimeSlotRow(
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val formattedTime = slot.time.format(timeFormatter)
 
+    val isDraft = (slot.schedule?.status == "Draft")
+    val cardAlpha = if (isDraft) 0.5f else 1.0f
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Слева: Время (например "08:00")
         Text(
             text = formattedTime,
             fontSize = 15.sp,
@@ -292,16 +353,9 @@ fun TimeSlotRow(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // По центру: Статус слота
         if (slot.isAvailable) {
-            val containerColor = if (isSelected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainer
-            }
-            val borderColor = if (isSelected) {
-                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-            } else null
+            val containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
+            val borderColor = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
 
             Card(
                 modifier = Modifier
@@ -313,9 +367,7 @@ fun TimeSlotRow(
                 colors = CardDefaults.cardColors(containerColor = containerColor)
             ) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 12.dp),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(
@@ -327,27 +379,22 @@ fun TimeSlotRow(
                 }
             }
         } else {
-            // Занятый слот
             Card(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .graphicsLayer { alpha = cardAlpha },
                 shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    containerColor = if (isDraft) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.secondaryContainer
                 )
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 12.dp),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.Center
-                    ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = slot.clientName ?: "Занято",
                             fontSize = 14.sp,
@@ -367,10 +414,7 @@ fun TimeSlotRow(
                         }
                     }
 
-                    IconButton(
-                        onClick = { /* В будущем: открытие опций записи */ },
-                        modifier = Modifier.size(32.dp)
-                    ) {
+                    IconButton(onClick = { }, modifier = Modifier.size(32.dp)) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = "Опции",
