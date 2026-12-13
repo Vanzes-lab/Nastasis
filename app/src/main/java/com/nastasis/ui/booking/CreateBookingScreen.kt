@@ -1,6 +1,7 @@
 package com.nastasis.ui.booking
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -111,7 +112,9 @@ fun CreateBookingScreen(
                         label = { Text("Клиент") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = clientExpanded) },
                         colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier = Modifier.fillMaxWidth().menuAnchor()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
                     )
 
                     ExposedDropdownMenu(
@@ -134,37 +137,59 @@ fun CreateBookingScreen(
                     }
                 }
 
-                // Выбор процедуры
-                var procedureExpanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
-                    expanded = procedureExpanded,
-                    onExpandedChange = { procedureExpanded = !procedureExpanded }
-                ) {
-                    OutlinedTextField(
-                        value = uiState.selectedProcedure?.let { "${it.name} (${it.price} ₽, ${it.duration} мин)" } ?: "",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Процедура") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = procedureExpanded) },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier = Modifier.fillMaxWidth().menuAnchor()
-                    )
+                // Множественный выбор процедур через Checkbox
+                Text(
+                    text = "Выберите процедуры:",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
-                    ExposedDropdownMenu(
-                        expanded = procedureExpanded,
-                        onDismissRequest = { procedureExpanded = false }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(8.dp)
                     ) {
                         if (procedures.isEmpty()) {
-                            DropdownMenuItem(text = { Text("Нет доступных процедур") }, onClick = { procedureExpanded = false })
+                            Text(
+                                text = "Список процедур пуст",
+                                modifier = Modifier.padding(12.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         } else {
                             procedures.forEach { procedure ->
-                                DropdownMenuItem(
-                                    text = { Text("${procedure.name} (${procedure.price} ₽, ${procedure.duration} мин)") },
-                                    onClick = {
-                                        viewModel.onProcedureSelected(procedure)
-                                        procedureExpanded = false
+                                val isChecked = uiState.selectedProcedures.any { it.uuid == procedure.uuid }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { viewModel.onProcedureToggled(procedure) }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = isChecked,
+                                        onCheckedChange = { viewModel.onProcedureToggled(procedure) }
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = procedure.name,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 15.sp
+                                        )
+                                        Text(
+                                            text = "${procedure.price} ₽ • ${procedure.duration} мин",
+                                            fontSize = 13.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                )
+                                }
                             }
                         }
                     }
@@ -205,7 +230,9 @@ fun CreateBookingScreen(
                 ) {
                     OutlinedButton(
                         onClick = { viewModel.saveDraftAndExit() },
-                        modifier = Modifier.weight(1f).height(48.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Text("Вернуться")
@@ -222,7 +249,9 @@ fun CreateBookingScreen(
                 Button(
                     onClick = { viewModel.saveBooking() },
                     enabled = viewModel.isFormValid() && !uiState.isSaving,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     if (uiState.isSaving) {

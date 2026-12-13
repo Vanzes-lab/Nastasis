@@ -234,8 +234,9 @@ class MasterCalendarViewModel @Inject constructor(
             if (booking != null) {
                 val client = clientsMap[booking.clientUuid]
                 val clientName = if (client != null) "${client.firstName} ${client.lastName}" else "Клиент"
-                val procedure = proceduresMap[booking.procedureUuid]
-                val procedureName = procedure?.name ?: "Процедура"
+
+                val procedureNames = booking.procedureUuids.mapNotNull { proceduresMap[it]?.name }.joinToString(", ")
+                val procedureName = if (procedureNames.isNotBlank()) procedureNames else "Процедура"
 
                 slots.add(
                     TimeSlotUiModel(

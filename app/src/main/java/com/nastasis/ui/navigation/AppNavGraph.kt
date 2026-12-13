@@ -24,6 +24,8 @@ import com.nastasis.ui.auth.*
 import com.nastasis.ui.booking.CreateBookingScreen
 import com.nastasis.ui.calendar.ClientCalendarScreen
 import com.nastasis.ui.calendar.MasterCalendarScreen
+import com.nastasis.ui.chat.ChatScreen
+import com.nastasis.ui.requests.MasterRequestsScreen
 
 @Composable
 fun AppNavGraph(
@@ -134,6 +136,33 @@ fun AppNavGraph(
                 },
                 onNavigateToCreateBooking = { date, time ->
                     navController.navigate(NavRoutes.createBooking(date, time))
+                },
+                onNavigateToRequests = {
+                    navController.navigate(NavRoutes.MASTER_REQUESTS)
+                }
+            )
+        }
+
+        composable(NavRoutes.MASTER_REQUESTS) {
+            MasterRequestsScreen(
+                onNavigateToChat = { requestUuid ->
+                    navController.navigate(NavRoutes.chat(requestUuid))
+                },
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(
+            route = NavRoutes.CHAT,
+            arguments = listOf(
+                navArgument("requestUuid") { type = NavType.StringType }
+            )
+        ) {
+            ChatScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }

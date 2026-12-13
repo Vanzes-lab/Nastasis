@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
@@ -46,6 +47,7 @@ import java.util.Locale
 fun MasterCalendarScreen(
     onLogoutClick: () -> Unit,
     onNavigateToCreateBooking: (LocalDate, LocalTime) -> Unit,
+    onNavigateToRequests: () -> Unit,
     viewModel: MasterCalendarViewModel = hiltViewModel()
 ) {
     val currentMonth by viewModel.currentMonth.collectAsStateWithLifecycle()
@@ -59,199 +61,211 @@ fun MasterCalendarScreen(
         currentMonth.format(formatter).replaceFirstChar { it.uppercase() }
     }
 
-    AppScaffold(
-        title = "Календарь мастера",
-        onLogoutClick = onLogoutClick
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
-        ) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Переключатель месяца
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = { viewModel.previousMonth() }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        contentDescription = "Предыдущий месяц"
-                    )
-                }
-
-                Text(
-                    text = monthTitle,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                IconButton(onClick = { viewModel.nextMonth() }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "Следующий месяц"
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Шапка дней недели (Пн-Вс)
-            val daysOfWeek = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceAround
-            ) {
-                for (dayName in daysOfWeek) {
-                    Text(
-                        text = dayName,
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Месячная сетка
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(7),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                items(calendarDays) { dayModel ->
-                    CalendarDayCell(
-                        model = dayModel,
-                        onDayClick = { date ->
-                            viewModel.selectDate(date)
-                        }
-                    )
-                }
-            }
+    Scaffold(
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onNavigateToRequests,
+                icon = { Icon(imageVector = Icons.Default.Mail, contentDescription = "Запросы") },
+                text = { Text("Запросы") },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
         }
-
-        // BottomSheet со слотами на выбранный день
-        selectedDate?.let { date ->
-            val dateTitle = remember(date) {
-                val formatter = DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale("ru"))
-                date.format(formatter)
-            }
-
-            ModalBottomSheet(
-                onDismissRequest = { viewModel.dismissBottomSheet() },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                modifier = Modifier.fillMaxHeight(0.85f)
+    ) { scaffoldPadding ->
+        AppScaffold(
+            title = "Календарь мастера",
+            onLogoutClick = onLogoutClick
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp)
             ) {
-                Column(
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Переключатель месяца
+                Row(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(onClick = { viewModel.previousMonth() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = "Предыдущий месяц"
+                        )
+                    }
+
                     Text(
-                        text = "Расписание на $dateTitle",
+                        text = monthTitle,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(vertical = 8.dp)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
 
-                    HorizontalDivider()
+                    IconButton(onClick = { viewModel.nextMonth() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Следующий месяц"
+                        )
+                    }
+                }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-                    val scheduleState = dayScheduleState
+                // Шапка дней недели (Пн-Вс)
+                val daysOfWeek = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceAround
+                ) {
+                    for (dayName in daysOfWeek) {
+                        Text(
+                            text = dayName,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
 
-                    when {
-                        scheduleState == null -> {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator()
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Месячная сетка
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(7),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(calendarDays) { dayModel ->
+                        CalendarDayCell(
+                            model = dayModel,
+                            onDayClick = { date ->
+                                viewModel.selectDate(date)
                             }
-                        }
-                        !scheduleState.isScheduleConfigured -> {
-                            EmptyDayState(
-                                icon = Icons.Default.Schedule,
-                                title = "График не настроен",
-                                description = "Рабочие часы для этого дня еще не заданы в графике мастера."
-                            )
-                        }
-                        scheduleState.isDayOff -> {
-                            EmptyDayState(
-                                icon = Icons.Default.EventBusy,
-                                title = "Выходной день",
-                                description = "В этот день вы отдыхаете. Запись клиентов недоступна."
-                            )
-                        }
-                        scheduleState.slots.isEmpty() -> {
-                            EmptyDayState(
-                                icon = Icons.Default.Schedule,
-                                title = "Нет доступных слотов",
-                                description = "На указанное время слоты отсутствуют."
-                            )
-                        }
-                        else -> {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                contentPadding = PaddingValues(vertical = 8.dp)
-                            ) {
-                                items(scheduleState.slots) { slot ->
-                                    TimeSlotRow(
-                                        slot = slot,
-                                        isSelected = (selectedSlotTime == slot.time),
-                                        onSlotClick = {
-                                            if (slot.isAvailable) {
-                                                viewModel.selectSlotTime(slot.time)
-                                            }
-                                        }
-                                    )
-                                }
-                            }
+                        )
+                    }
+                }
+            }
 
-                            // Кнопка "Записать клиента"
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 12.dp),
-                                color = MaterialTheme.colorScheme.surface
-                            ) {
-                                Button(
-                                    onClick = {
-                                        selectedSlotTime?.let { time ->
-                                            viewModel.dismissBottomSheet()
-                                            onNavigateToCreateBooking(date, time)
-                                        }
-                                    },
-                                    enabled = (selectedSlotTime != null),
+            // BottomSheet со слотами на выбранный день
+            selectedDate?.let { date ->
+                val dateTitle = remember(date) {
+                    val formatter = DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale("ru"))
+                    date.format(formatter)
+                }
+
+                ModalBottomSheet(
+                    onDismissRequest = { viewModel.dismissBottomSheet() },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    modifier = Modifier.fillMaxHeight(0.85f)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        Text(
+                            text = "Расписание на $dateTitle",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+
+                        HorizontalDivider()
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        val scheduleState = dayScheduleState
+
+                        when {
+                            scheduleState == null -> {
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(50.dp),
-                                    shape = RoundedCornerShape(12.dp)
+                                        .weight(1f),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = if (selectedSlotTime != null) "Записать клиента на $selectedSlotTime" else "Выберите свободный слот",
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                    CircularProgressIndicator()
+                                }
+                            }
+                            !scheduleState.isScheduleConfigured -> {
+                                EmptyDayState(
+                                    icon = Icons.Default.Schedule,
+                                    title = "График не настроен",
+                                    description = "Рабочие часы для этого дня еще не заданы в графике мастера."
+                                )
+                            }
+                            scheduleState.isDayOff -> {
+                                EmptyDayState(
+                                    icon = Icons.Default.EventBusy,
+                                    title = "Выходной день",
+                                    description = "В этот день вы отдыхаете. Запись клиентов недоступна."
+                                )
+                            }
+                            scheduleState.slots.isEmpty() -> {
+                                EmptyDayState(
+                                    icon = Icons.Default.Schedule,
+                                    title = "Нет доступных слотов",
+                                    description = "На указанное время слоты отсутствуют."
+                                )
+                            }
+                            else -> {
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    contentPadding = PaddingValues(vertical = 8.dp)
+                                ) {
+                                    items(scheduleState.slots) { slot ->
+                                        TimeSlotRow(
+                                            slot = slot,
+                                            isSelected = (selectedSlotTime == slot.time),
+                                            onSlotClick = {
+                                                if (slot.isAvailable) {
+                                                    viewModel.selectSlotTime(slot.time)
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+
+                                // Кнопка "Записать клиента"
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 12.dp),
+                                    color = MaterialTheme.colorScheme.surface
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            selectedSlotTime?.let { time ->
+                                                viewModel.dismissBottomSheet()
+                                                onNavigateToCreateBooking(date, time)
+                                            }
+                                        },
+                                        enabled = (selectedSlotTime != null),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(50.dp),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text(
+                                            text = if (selectedSlotTime != null) "Записать клиента на $selectedSlotTime" else "Выберите свободный слот",
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
                                 }
                             }
                         }

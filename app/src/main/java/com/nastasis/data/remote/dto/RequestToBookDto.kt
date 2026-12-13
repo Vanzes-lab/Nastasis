@@ -12,6 +12,7 @@ data class RequestToBookDto(
     @SerialName("isDeleted") val isDeleted: Boolean = false,
     @SerialName("masterUuid") val masterUuid: String,
     @SerialName("clientUuid") val clientUuid: String,
+    @SerialName("procedureUuids") val procedureUuids: List<String> = emptyList(),
     @SerialName("direction") val direction: String,
     @SerialName("messageText") val messageText: String,
     @SerialName("date") val date: String,

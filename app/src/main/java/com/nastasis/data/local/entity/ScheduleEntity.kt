@@ -14,7 +14,6 @@ import java.util.UUID
         Index(value = ["id"], unique = true),
         Index(value = ["masterUuid"]),
         Index(value = ["clientUuid"]),
-        Index(value = ["procedureUuid"]),
         Index(value = ["date"]),
         Index(value = ["timeStamp"])
     ],
@@ -30,12 +29,6 @@ import java.util.UUID
             parentColumns = ["uuid"],
             childColumns = ["clientUuid"],
             onDelete = ForeignKey.CASCADE
-        ),
-        ForeignKey(
-            entity = ProcedureEntity::class,
-            parentColumns = ["uuid"],
-            childColumns = ["procedureUuid"],
-            onDelete = ForeignKey.CASCADE
         )
     ]
 )
@@ -48,11 +41,11 @@ data class ScheduleEntity(
     val isSynced: Boolean = false,
     val masterUuid: String,
     val clientUuid: String,
-    val procedureUuid: String,
+    val procedureUuids: List<String> = emptyList(),
     val date: LocalDate,
     val time: LocalTime,
     val duration: Int, // duration in minutes
-    val status: String, // Active, Cancelled, Completed
+    val status: String, // Active, Draft, Cancelled, Completed
     val clientCancelReason: String? = null,
     val masterCancelReason: String? = null
 )

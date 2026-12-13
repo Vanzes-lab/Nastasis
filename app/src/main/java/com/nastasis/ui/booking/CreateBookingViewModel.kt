@@ -26,7 +26,7 @@ import javax.inject.Inject
 
 data class CreateBookingUiState(
     val selectedClient: ClientEntity? = null,
-    val selectedProcedure: ProcedureEntity? = null,
+    val selectedProcedures: List<ProcedureEntity> = emptyList(),
     val durationMinutes: String = "",
     val isSaving: Boolean = false,
     val error: String? = null,
@@ -67,11 +67,18 @@ class CreateBookingViewModel @Inject constructor(
         _uiState.update { it.copy(selectedClient = client, error = null) }
     }
 
-    fun onProcedureSelected(procedure: ProcedureEntity) {
-        _uiState.update {
-            it.copy(
-                selectedProcedure = procedure,
-                durationMinutes = procedure.duration.toString(),
+    fun onProcedureToggled(procedure: ProcedureEntity) {
+        _uiState.update { current ->
+            val currentList = current.selectedProcedures.toMutableList()
+            if (currentList.contains(procedure)) {
+                currentList.remove(procedure)
+            } else {
+                currentList.add(procedure)
+            }
+            val totalDuration = currentList.sumOf { it.duration }
+            current.copy(
+                selectedProcedures = currentList,
+                durationMinutes = if (totalDuration > 0) totalDuration.toString() else "",
                 error = null
             )
         }
@@ -89,7 +96,7 @@ class CreateBookingViewModel @Inject constructor(
         val state = _uiState.value
         val duration = state.durationMinutes.toIntOrNull()
         return state.selectedClient != null &&
-                state.selectedProcedure != null &&
+                state.selectedProcedures.isNotEmpty() &&
                 duration != null &&
                 duration > 0 &&
                 duration % 15 == 0
@@ -98,7 +105,8 @@ class CreateBookingViewModel @Inject constructor(
     fun saveBooking() {
         val state = _uiState.value
         val client = state.selectedClient ?: return
-        val procedure = state.selectedProcedure ?: return
+        val selectedProcedures = state.selectedProcedures
+        if (selectedProcedures.isEmpty()) return
         val duration = state.durationMinutes.toIntOrNull() ?: return
 
         viewModelScope.launch {
@@ -106,7 +114,7 @@ class CreateBookingViewModel @Inject constructor(
 
             val masterUuid = sessionManager.getCurrentSession()?.let { it.masterUuid ?: it.userUuid } ?: ""
 
-            // 1. Валидация пересечений по времени
+            // 1. Проверка пересечений с суммарной длительностью
             val hasConflict = scheduleRepository.checkTimeConflict(
                 masterUuid = masterUuid,
                 date = date,
@@ -119,11 +127,11 @@ class CreateBookingViewModel @Inject constructor(
                 return@launch
             }
 
-            // 2. Создание ScheduleEntity
+            // 2. Создание ScheduleEntity с поддержкой списка процедур
             val schedule = ScheduleEntity(
                 masterUuid = masterUuid,
                 clientUuid = client.uuid,
-                procedureUuid = procedure.uuid,
+                procedureUuids = selectedProcedures.map { it.uuid },
                 date = date,
                 time = time,
                 duration = duration,
@@ -132,14 +140,15 @@ class CreateBookingViewModel @Inject constructor(
             )
             scheduleRepository.saveSchedule(schedule)
 
-            // 3. Получение имени мастера и создание WhatsApp сообщения строго по ТЗ
+            // 3. Формирование WhatsApp сообщения
             val master = masterDao.getByUuid(masterUuid)
             val masterName = if (master != null) "${master.firstName} ${master.lastName}".trim() else "мастеру"
 
             val dateFormatted = date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale("ru")))
             val timeFormatted = time.format(DateTimeFormatter.ofPattern("HH:mm"))
+            val procedureNames = selectedProcedures.joinToString(", ") { it.name }
 
-            val message = "Вы успешно записаны к мастеру $masterName на $dateFormatted в $timeFormatted, продолжительность процедуры $duration минут. Пожалуйста, не опаздывайте, так как в случае опоздания Ваша запись будет аннулирована."
+            val message = "Вы успешно записаны к мастеру $masterName на $dateFormatted в $timeFormatted, процедуры: $procedureNames, продолжительность $duration минут. Пожалуйста, не опаздывайте, так как в случае опоздания Ваша запись будет аннулирована."
 
             val cleanPhone = client.phone.replace(Regex("[^0-9]"), "")
             val whatsappUrl = "https://wa.me/$cleanPhone?text=${Uri.encode(message)}"
@@ -158,18 +167,18 @@ class CreateBookingViewModel @Inject constructor(
     fun saveDraftAndExit() {
         val state = _uiState.value
         val client = state.selectedClient
-        val procedure = state.selectedProcedure
+        val selectedProcedures = state.selectedProcedures
         val duration = state.durationMinutes.toIntOrNull() ?: 30
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null) }
             val masterUuid = sessionManager.getCurrentSession()?.let { it.masterUuid ?: it.userUuid } ?: ""
 
-            if (client != null && procedure != null) {
+            if (client != null && selectedProcedures.isNotEmpty()) {
                 val draftSchedule = ScheduleEntity(
                     masterUuid = masterUuid,
                     clientUuid = client.uuid,
-                    procedureUuid = procedure.uuid,
+                    procedureUuids = selectedProcedures.map { it.uuid },
                     date = date,
                     time = time,
                     duration = duration,

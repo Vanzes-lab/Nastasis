@@ -47,6 +47,7 @@ data class RequestToBookEntity(
     val isSynced: Boolean = false,
     val masterUuid: String,
     val clientUuid: String,
+    val procedureUuids: List<String> = emptyList(),
     val direction: String,
     val messageText: String,
     val date: LocalDate,

@@ -12,6 +12,8 @@ object NavRoutes {
     const val MASTER_CALENDAR = "master_calendar"
     const val CLIENT_CALENDAR = "client_calendar"
     const val CREATE_BOOKING = "create_booking/{date}/{time}"
+    const val MASTER_REQUESTS = "master_requests"
+    const val CHAT = "chat/{requestUuid}"
 
     fun roleSelection(email: String): String {
         val encodedEmail = Uri.encode(email)
@@ -20,5 +22,9 @@ object NavRoutes {
 
     fun createBooking(date: LocalDate, time: LocalTime): String {
         return "create_booking/$date/$time"
+    }
+
+    fun chat(requestUuid: String): String {
+        return "chat/$requestUuid"
     }
 }

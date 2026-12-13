@@ -21,8 +21,14 @@ interface RequestToBookDao {
     @Query("SELECT * FROM requests_to_book WHERE masterUuid = :masterUuid AND isDeleted = 0 ORDER BY date DESC, time DESC")
     fun getActiveByMasterUuid(masterUuid: String): Flow<List<RequestToBookEntity>>
 
+    @Query("SELECT * FROM requests_to_book WHERE masterUuid = :masterUuid AND direction = 'cTOm' AND parentRequestUuid IS NULL AND isDeleted = 0 ORDER BY date DESC, time DESC")
+    fun getRootRequestsForMaster(masterUuid: String): Flow<List<RequestToBookEntity>>
+
+    @Query("SELECT * FROM requests_to_book WHERE (uuid = :requestUuid OR parentRequestUuid = :requestUuid) AND isDeleted = 0 ORDER BY timeStamp ASC")
+    fun getChatThread(requestUuid: String): Flow<List<RequestToBookEntity>>
+
     @Query("SELECT * FROM requests_to_book WHERE clientUuid = :clientUuid AND isDeleted = 0 ORDER BY date DESC, time DESC")
-    fun getActiveByClientUuid(clientUuid: String): Flow<List<RequestToBookEntity>>
+    fun getActiveByClientId(clientUuid: String): Flow<List<RequestToBookEntity>>
 
     @Query("SELECT * FROM requests_to_book WHERE uuid = :uuid AND isDeleted = 0")
     suspend fun getByUuid(uuid: String): RequestToBookEntity?
