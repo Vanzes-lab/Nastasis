@@ -1,0 +1,149 @@
+package com.nastasis.ui.navigation
+
+import android.net.Uri
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.nastasis.data.sync.SessionState
+import com.nastasis.data.sync.UserRole
+import com.nastasis.data.sync.UserSessionManager
+import com.nastasis.ui.auth.*
+import com.nastasis.ui.calendar.ClientCalendarScreen
+import com.nastasis.ui.calendar.MasterCalendarScreen
+
+@Composable
+fun AppNavGraph(
+    navController: NavHostController = rememberNavController(),
+    sessionManager: UserSessionManager,
+    authViewModel: AuthViewModel = hiltViewModel()
+) {
+    val sessionState by sessionManager.sessionState.collectAsStateWithLifecycle(initialValue = SessionState.Loading)
+
+    NavHost(
+        navController = navController,
+        startDestination = NavRoutes.SPLASH
+    ) {
+        composable(NavRoutes.SPLASH) {
+            LaunchedEffect(sessionState) {
+                when (val state = sessionState) {
+                    is SessionState.Authenticated -> {
+                        val destination = if (state.session.userRole == UserRole.MASTER) {
+                            NavRoutes.MASTER_CALENDAR
+                        } else {
+                            NavRoutes.CLIENT_CALENDAR
+                        }
+                        navController.navigate(destination) {
+                            popUpTo(NavRoutes.SPLASH) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                    is SessionState.Unauthenticated -> {
+                        navController.navigate(NavRoutes.WELCOME) {
+                            popUpTo(NavRoutes.SPLASH) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                    is SessionState.Loading -> {
+                        // Ждем завершения чтения DataStore
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        }
+
+        composable(NavRoutes.WELCOME) {
+            WelcomeScreen(
+                onOAuthAuthenticated = { email ->
+                    navController.navigate(NavRoutes.roleSelection(email)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = NavRoutes.ROLE_SELECTION,
+            arguments = listOf(navArgument("email") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val encodedEmail = backStackEntry.arguments?.getString("email") ?: ""
+            val email = Uri.decode(encodedEmail)
+
+            RoleSelectionScreen(
+                email = email,
+                onRoleMasterSelected = {
+                    navController.navigate(NavRoutes.MASTER_CALENDAR) {
+                        popUpTo(NavRoutes.WELCOME) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onRoleClientSelected = {
+                    navController.navigate(NavRoutes.CLIENT_CALENDAR) {
+                        popUpTo(NavRoutes.WELCOME) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onClientNotLinked = {
+                    navController.navigate(NavRoutes.CLIENT_NOT_LINKED) {
+                        popUpTo(NavRoutes.WELCOME) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(NavRoutes.CLIENT_NOT_LINKED) {
+            ClientNotLinkedScreen(
+                onLogoutClick = {
+                    authViewModel.logout()
+                    navController.navigate(NavRoutes.WELCOME) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(NavRoutes.MASTER_CALENDAR) {
+            MasterCalendarScreen(
+                onLogoutClick = {
+                    authViewModel.logout()
+                    navController.navigate(NavRoutes.WELCOME) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(NavRoutes.CLIENT_CALENDAR) {
+            ClientCalendarScreen(
+                onLogoutClick = {
+                    authViewModel.logout()
+                    navController.navigate(NavRoutes.WELCOME) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+    }
+}
