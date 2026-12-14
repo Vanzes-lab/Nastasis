@@ -21,10 +21,12 @@ import com.nastasis.data.sync.SessionState
 import com.nastasis.data.sync.UserRole
 import com.nastasis.data.sync.UserSessionManager
 import com.nastasis.ui.auth.*
+import com.nastasis.ui.booking.ClientRequestBookingScreen
 import com.nastasis.ui.booking.CreateBookingScreen
 import com.nastasis.ui.calendar.ClientCalendarScreen
 import com.nastasis.ui.calendar.MasterCalendarScreen
 import com.nastasis.ui.chat.ChatScreen
+import com.nastasis.ui.requests.ClientRequestsScreen
 import com.nastasis.ui.requests.MasterRequestsScreen
 
 @Composable
@@ -189,6 +191,37 @@ fun AppNavGraph(
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
+                },
+                onNavigateToRequestBooking = { date, time ->
+                    navController.navigate(NavRoutes.clientRequestBooking(date, time))
+                },
+                onNavigateToRequests = {
+                    navController.navigate(NavRoutes.CLIENT_REQUESTS)
+                }
+            )
+        }
+
+        composable(
+            route = NavRoutes.CLIENT_REQUEST_BOOKING,
+            arguments = listOf(
+                navArgument("date") { type = NavType.StringType },
+                navArgument("time") { type = NavType.StringType }
+            )
+        ) {
+            ClientRequestBookingScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(NavRoutes.CLIENT_REQUESTS) {
+            ClientRequestsScreen(
+                onNavigateToChat = { requestUuid ->
+                    navController.navigate(NavRoutes.chat(requestUuid))
+                },
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }

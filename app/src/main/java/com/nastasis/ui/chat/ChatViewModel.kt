@@ -10,11 +10,13 @@ import com.nastasis.data.local.dao.MasterDao
 import com.nastasis.data.local.dao.ProcedureDao
 import com.nastasis.data.local.dao.RequestToBookDao
 import com.nastasis.data.local.entity.ClientEntity
+import com.nastasis.data.local.entity.MasterEntity
 import com.nastasis.data.local.entity.ProcedureEntity
 import com.nastasis.data.local.entity.RequestToBookEntity
 import com.nastasis.data.local.entity.ScheduleEntity
 import com.nastasis.data.repository.ScheduleRepository
 import com.nastasis.data.sync.SessionState
+import com.nastasis.data.sync.UserRole
 import com.nastasis.data.sync.UserSessionManager
 import com.nastasis.ui.requests.model.ChatAction
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -54,6 +56,10 @@ class ChatViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
+    val currentRole: StateFlow<UserRole?> = sessionManager.sessionState
+        .map { if (it is SessionState.Authenticated) it.session.userRole else null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     private val masterUuidFlow: Flow<String> = sessionManager.sessionState
         .filterIsInstance<SessionState.Authenticated>()
         .map { it.session.masterUuid ?: it.session.userUuid }
@@ -66,6 +72,13 @@ class ChatViewModel @Inject constructor(
         val rootRequest = messages.firstOrNull { it.parentRequestUuid == null } ?: messages.firstOrNull()
         if (rootRequest != null) {
             flow { emit(clientDao.getByUuid(rootRequest.clientUuid)) }
+        } else flowOf(null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val master: StateFlow<MasterEntity?> = chatMessages.flatMapLatest { messages ->
+        val rootRequest = messages.firstOrNull { it.parentRequestUuid == null } ?: messages.firstOrNull()
+        if (rootRequest != null) {
+            flow { emit(masterDao.getByUuid(rootRequest.masterUuid)) }
         } else flowOf(null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -113,6 +126,7 @@ class ChatViewModel @Inject constructor(
         val state = _uiState.value
         val messages = chatMessages.value
         val rootRequest = messages.firstOrNull { it.parentRequestUuid == null } ?: messages.firstOrNull() ?: return
+        val role = currentRole.value ?: UserRole.MASTER
 
         if (action == ChatAction.REJECT) {
             val reason = state.rejectReasonText.trim()
@@ -125,7 +139,9 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isSending = true, error = null) }
 
-            val masterUuid = sessionManager.getCurrentSession()?.let { it.masterUuid ?: it.userUuid } ?: rootRequest.masterUuid
+            val direction = if (role == UserRole.MASTER) "mTOc" else "cTOm"
+            val masterUuid = rootRequest.masterUuid
+            val clientUuid = rootRequest.clientUuid
 
             val statusText = when (action) {
                 ChatAction.REPLY -> "Responded"
@@ -139,11 +155,29 @@ class ChatViewModel @Inject constructor(
                 ChatAction.REJECT -> "Запрос отклонен. Причина: ${state.rejectReasonText.trim()}"
             }
 
+            val replyEntity = RequestToBookEntity(
+                masterUuid = masterUuid,
+                clientUuid = clientUuid,
+                procedureUuids = if (action == ChatAction.ACCEPT) state.selectedProceduresForAccept.map { it.uuid } else emptyList(),
+                direction = direction,
+                messageText = textToSend,
+                date = rootRequest.date,
+                time = rootRequest.time,
+                status = statusText,
+                parentRequestUuid = requestUuid,
+                rejectReason = if (action == ChatAction.REJECT) state.rejectReasonText.trim() else null,
+                isSynced = false
+            )
+            requestToBookDao.insertOrUpdate(replyEntity)
+
+            requestToBookDao.insertOrUpdate(
+                rootRequest.copy(status = statusText, timeStamp = System.currentTimeMillis(), isSynced = false)
+            )
+
             if (action == ChatAction.ACCEPT) {
                 val selectedProcedures = state.selectedProceduresForAccept
                 val duration = state.customDurationMinutes.toIntOrNull() ?: selectedProcedures.sumOf { it.duration }
 
-                // 1. Проверка пересечений во времени с итоговой суммарной длительностью
                 val hasConflict = scheduleRepository.checkTimeConflict(
                     masterUuid = masterUuid,
                     date = rootRequest.date,
@@ -161,10 +195,9 @@ class ChatViewModel @Inject constructor(
                     return@launch
                 }
 
-                // 2. Создание ScheduleEntity
                 val schedule = ScheduleEntity(
                     masterUuid = masterUuid,
-                    clientUuid = rootRequest.clientUuid,
+                    clientUuid = clientUuid,
                     procedureUuids = selectedProcedures.map { it.uuid },
                     date = rootRequest.date,
                     time = rootRequest.time,
@@ -174,30 +207,9 @@ class ChatViewModel @Inject constructor(
                 )
                 scheduleRepository.saveSchedule(schedule)
 
-                // 3. Дочернее сообщение в чате
-                val replyEntity = RequestToBookEntity(
-                    masterUuid = masterUuid,
-                    clientUuid = rootRequest.clientUuid,
-                    procedureUuids = selectedProcedures.map { it.uuid },
-                    direction = "mTOc",
-                    messageText = textToSend,
-                    date = rootRequest.date,
-                    time = rootRequest.time,
-                    status = statusText,
-                    parentRequestUuid = requestUuid,
-                    rejectReason = null,
-                    isSynced = false
-                )
-                requestToBookDao.insertOrUpdate(replyEntity)
-
-                // 4. Обновление статуса корневого запроса
-                requestToBookDao.insertOrUpdate(
-                    rootRequest.copy(status = statusText, timeStamp = System.currentTimeMillis(), isSynced = false)
-                )
-
-                val clientObj = client.value ?: clientDao.getByUuid(rootRequest.clientUuid)
-                val master = masterDao.getByUuid(masterUuid)
-                val masterName = if (master != null) "${master.firstName} ${master.lastName}".trim() else "мастеру"
+                val clientObj = client.value ?: clientDao.getByUuid(clientUuid)
+                val masterObj = master.value ?: masterDao.getByUuid(masterUuid)
+                val masterName = if (masterObj != null) "${masterObj.firstName} ${masterObj.lastName}".trim() else "мастеру"
 
                 val dateFormatted = rootRequest.date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale("ru")))
                 val timeFormatted = rootRequest.time.format(DateTimeFormatter.ofPattern("HH:mm"))
@@ -219,26 +231,6 @@ class ChatViewModel @Inject constructor(
                     )
                 }
             } else {
-                // REPLY или REJECT
-                val replyEntity = RequestToBookEntity(
-                    masterUuid = masterUuid,
-                    clientUuid = rootRequest.clientUuid,
-                    procedureUuids = emptyList(),
-                    direction = "mTOc",
-                    messageText = textToSend,
-                    date = rootRequest.date,
-                    time = rootRequest.time,
-                    status = statusText,
-                    parentRequestUuid = requestUuid,
-                    rejectReason = if (action == ChatAction.REJECT) state.rejectReasonText.trim() else null,
-                    isSynced = false
-                )
-                requestToBookDao.insertOrUpdate(replyEntity)
-
-                requestToBookDao.insertOrUpdate(
-                    rootRequest.copy(status = statusText, timeStamp = System.currentTimeMillis(), isSynced = false)
-                )
-
                 _uiState.update {
                     it.copy(
                         isSending = false,

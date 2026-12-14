@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nastasis.data.local.entity.RequestToBookEntity
+import com.nastasis.data.sync.UserRole
 import com.nastasis.ui.component.AppScaffold
 import com.nastasis.ui.requests.model.ChatAction
 import java.time.format.DateTimeFormatter
@@ -38,10 +39,16 @@ fun ChatScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val chatMessages by viewModel.chatMessages.collectAsStateWithLifecycle()
     val client by viewModel.client.collectAsStateWithLifecycle()
+    val master by viewModel.master.collectAsStateWithLifecycle()
     val masterProcedures by viewModel.masterProcedures.collectAsStateWithLifecycle()
+    val currentRole by viewModel.currentRole.collectAsStateWithLifecycle()
 
-    val clientTitle = remember(client) {
-        if (client != null) "${client?.firstName} ${client?.lastName}" else "Клиент"
+    val headerTitle = remember(currentRole, client, master) {
+        if (currentRole == UserRole.MASTER) {
+            if (client != null) "Чат с ${client?.firstName} ${client?.lastName}" else "Чат с клиентом"
+        } else {
+            if (master != null) "Чат с мастером ${master?.firstName} ${master?.lastName}" else "Чат с мастером"
+        }
     }
 
     LaunchedEffect(uiState.whatsAppIntent) {
@@ -55,7 +62,7 @@ fun ChatScreen(
     }
 
     AppScaffold(
-        title = "Чат с $clientTitle",
+        title = headerTitle,
         onLogoutClick = null
     ) { innerPadding ->
         Column(
@@ -72,7 +79,10 @@ fun ChatScreen(
                 contentPadding = PaddingValues(vertical = 12.dp)
             ) {
                 items(chatMessages) { message ->
-                    ChatMessageItem(message = message)
+                    ChatMessageItem(
+                        message = message,
+                        currentRole = currentRole ?: UserRole.MASTER
+                    )
                 }
             }
 
@@ -92,7 +102,7 @@ fun ChatScreen(
                         OutlinedTextField(
                             value = uiState.messageInput,
                             onValueChange = { viewModel.onMessageInputChanged(it) },
-                            placeholder = { Text("Сообщение клиенту...") },
+                            placeholder = { Text("Сообщение...") },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(24.dp)
                         )
@@ -111,44 +121,47 @@ fun ChatScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    // Кнопки быстрых действий показываются ТОЛЬКО для Мастера
+                    if (currentRole == UserRole.MASTER) {
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { viewModel.showRejectDialog(true) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Отклонить", fontSize = 14.sp)
-                        }
+                            OutlinedButton(
+                                onClick = { viewModel.showRejectDialog(true) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                            ) {
+                                Icon(imageVector = Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Отклонить", fontSize = 14.sp)
+                            }
 
-                        Button(
-                            onClick = { viewModel.showAcceptDialog(true) },
-                            enabled = !uiState.isSending,
-                            modifier = Modifier
-                                .weight(1.2f)
-                                .height(44.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
-                        ) {
-                            Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Записать клиента", fontSize = 14.sp)
+                            Button(
+                                onClick = { viewModel.showAcceptDialog(true) },
+                                enabled = !uiState.isSending,
+                                modifier = Modifier
+                                    .weight(1.2f)
+                                    .height(44.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
+                            ) {
+                                Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Записать клиента", fontSize = 14.sp)
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Диалог выбора процедур при нажатии "Записать клиента" (ACCEPT)
+        // Диалоги Запись / Отказ для Мастера...
         if (uiState.showAcceptDialog) {
             AlertDialog(
                 onDismissRequest = { viewModel.showAcceptDialog(false) },
@@ -223,7 +236,6 @@ fun ChatScreen(
             )
         }
 
-        // Диалог отклонения с причиной 20+ символов
         if (uiState.showRejectDialog) {
             AlertDialog(
                 onDismissRequest = { viewModel.showRejectDialog(false) },
@@ -275,6 +287,80 @@ fun ChatScreen(
                     }
                 }
             )
+        }
+    }
+}
+
+@Composable
+fun ChatMessageItem(
+    message: RequestToBookEntity,
+    currentRole: UserRole
+) {
+    val isMyMessage = if (currentRole == UserRole.MASTER) {
+        message.direction == "mTOc"
+    } else {
+        message.direction == "cTOm"
+    }
+
+    val alignment = if (isMyMessage) Alignment.End else Alignment.Start
+    val containerColor = if (isMyMessage) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    val textColor = if (isMyMessage) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    val senderName = if (message.direction == "mTOc") "Мастер" else "Клиент"
+    val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = alignment
+    ) {
+        Surface(
+            shape = RoundedCornerShape(
+                topStart = 16.dp, topEnd = 16.dp,
+                bottomStart = if (isMyMessage) 16.dp else 4.dp,
+                bottomEnd = if (isMyMessage) 4.dp else 16.dp
+            ),
+            color = containerColor,
+            modifier = Modifier.widthIn(max = 280.dp)
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    text = if (isMyMessage) "Вы ($senderName)" else senderName,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor.copy(alpha = 0.7f)
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(text = message.messageText, fontSize = 14.sp, color = textColor)
+
+                if (!message.rejectReason.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Причина отказа: ${message.rejectReason}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = message.time.format(timeFormatter),
+                    fontSize = 10.sp,
+                    color = textColor.copy(alpha = 0.6f),
+                    modifier = Modifier.align(Alignment.End)
+                )
+            }
         }
     }
 }
