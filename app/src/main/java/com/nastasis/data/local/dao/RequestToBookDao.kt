@@ -48,6 +48,9 @@ interface RequestToBookDao {
     @Query("SELECT * FROM requests_to_book WHERE isSynced = 0")
     suspend fun getUnsynced(): List<RequestToBookEntity>
 
+    @Query("UPDATE requests_to_book SET status = :status, rejectReason = :rejectReason, isSynced = 0, timeStamp = :timeStamp WHERE uuid = :uuid")
+    suspend fun updateStatus(uuid: String, status: String, rejectReason: String?, timeStamp: Long = System.currentTimeMillis())
+
     @Query("UPDATE requests_to_book SET isSynced = 1 WHERE uuid IN (:uuids)")
     suspend fun markAsSynced(uuids: List<String>)
 

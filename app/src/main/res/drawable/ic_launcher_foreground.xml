@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://android.com"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Тонкое декоративное кольцо -->
+    <path
+        android:pathData="M54,24 A30,30 0 1,1 53.99,24"
+        android:strokeWidth="1.2"
+        android:strokeColor="#E2C3B3" />
+
+    <!-- Буква N (левая и правая вертикали) -->
+    <path
+        android:pathData="M41,69 L41,39 M67,69 L67,39"
+        android:strokeWidth="3.8"
+        android:strokeColor="#C69276"
+        android:strokeLineCap="round" />
+
+    <!-- Верхний фрагмент диагонали N -->
+    <path
+        android:pathData="M41,39 L50.5,50.5"
+        android:strokeWidth="3.8"
+        android:strokeColor="#C69276"
+        android:strokeLineCap="round" />
+
+    <!-- Нижний фрагмент диагонали N -->
+    <path
+        android:pathData="M57.5,57.5 L67,69"
+        android:strokeWidth="3.8"
+        android:strokeColor="#C69276"
+        android:strokeLineCap="round" />
+
+    <!-- Центральная четырёхлучевая звезда (искра красоты) -->
+    <path
+        android:fillColor="#B87E60"
+        android:pathData="M54,48 C54,52.2 55.8,54 60,54 C55.8,54 54,55.8 54,60 C54,55.8 52.2,54 48,54 C52.2,54 54,52.2 54,48 Z" />
+</vector>

@@ -18,7 +18,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import net.sqlcipher.database.SupportOpenHelperFactory
+//import net.sqlcipher.database.SupportOpenHelperFactory
+import net.sqlcipher.database.SupportFactory
 import java.security.SecureRandom
 import javax.inject.Singleton
 
@@ -43,7 +44,7 @@ object DatabaseModule {
             context,
             SECURE_PREFS_NAME,
             masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SKEY,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
 
@@ -64,7 +65,8 @@ object DatabaseModule {
         @ApplicationContext context: Context
     ): AppDatabase {
         val passphrase = getOrCreatePassphrase(context)
-        val factory = SupportOpenHelperFactory(passphrase)
+        //val factory = SupportOpenHelperFactory(passphrase)
+        val factory = SupportFactory(passphrase)
 
         return Room.databaseBuilder(
             context,

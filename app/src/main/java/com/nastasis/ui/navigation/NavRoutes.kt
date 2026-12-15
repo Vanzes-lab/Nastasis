@@ -6,6 +6,7 @@ import java.time.LocalTime
 object NavRoutes {
     const val SPLASH = "splash"
     const val WELCOME = "welcome"
+    const val REGISTER_MASTER = "register_master"
     const val CLIENT_NOT_LINKED = "client_not_linked"
     const val MASTER_CALENDAR = "master_calendar"
     const val CLIENT_CALENDAR = "client_calendar"

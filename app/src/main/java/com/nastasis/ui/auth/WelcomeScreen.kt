@@ -23,23 +23,29 @@ import com.nastasis.data.sync.UserRole
 
 @Composable
 fun WelcomeScreen(
-    onMasterLoggedIn: () -> Unit,
-    onClientLoggedIn: () -> Unit,
+    onLoginSuccessMaster: () -> Unit,
+    onLoginSuccessClient: () -> Unit,
     onClientNotLinked: () -> Unit,
+    onRegisterMaster: () -> Unit,
     viewModel: AuthViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var passwordVisible by remember { mutableStateOf(false) }
+    val selectedRole by viewModel.selectedRole.collectAsStateWithLifecycle()
 
-    LaunchedEffect(uiState.isSuccess, uiState.error) {
-        if (uiState.isSuccess) {
-            if (uiState.loggedInRole == UserRole.MASTER) {
-                onMasterLoggedIn()
-            } else if (uiState.loggedInRole == UserRole.CLIENT) {
-                onClientLoggedIn()
+    var passwordVisible by remember { mutableStateOf(false) }
+    var showClientDialog by remember { mutableStateOf(false) }
+
+    val isPasswordError = uiState.password.isNotEmpty() && uiState.password.length < MIN_PASSWORD_LENGTH
+
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is AuthEvent.NavigateToMasterCalendar -> onLoginSuccessMaster()
+                is AuthEvent.NavigateToClientCalendar -> onLoginSuccessClient()
+                is AuthEvent.NavigateToClientNotLinked -> onClientNotLinked()
+                is AuthEvent.NavigateToRegisterMaster -> onRegisterMaster()
+                is AuthEvent.ShowClientCannotRegisterDialog -> showClientDialog = true
             }
-        } else if (uiState.error == "CLIENT_NOT_LINKED") {
-            onClientNotLinked()
         }
     }
 
@@ -69,7 +75,35 @@ fun WelcomeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Переключатель роли (Switch)
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = if (selectedRole == UserRole.MASTER) "Я мастер" else "Я клиент",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    Switch(
+                        checked = (selectedRole == UserRole.MASTER),
+                        onCheckedChange = { isChecked ->
+                            viewModel.onRoleChanged(isChecked)
+                        }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
 
             OutlinedTextField(
                 value = uiState.email,
@@ -85,8 +119,14 @@ fun WelcomeScreen(
             OutlinedTextField(
                 value = uiState.password,
                 onValueChange = { viewModel.onPasswordChange(it) },
-                label = { Text("Пароль") },
+                label = { Text("Пароль (мин. $MIN_PASSWORD_LENGTH символов)") },
                 singleLine = true,
+                isError = isPasswordError,
+                supportingText = {
+                    if (isPasswordError) {
+                        Text("Минимум $MIN_PASSWORD_LENGTH символов", color = MaterialTheme.colorScheme.error)
+                    }
+                },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
                     val image = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
@@ -98,65 +138,75 @@ fun WelcomeScreen(
             )
 
             if (uiState.error != null && uiState.error != "CLIENT_NOT_LINKED") {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = uiState.error!!,
-                    color = MaterialTheme.colorScheme.error,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center
-                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = uiState.error!!,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            if (uiState.isLoading) {
-                CircularProgressIndicator()
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = { viewModel.loginAsMaster() },
-                        enabled = viewModel.isFormValid(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("Войти как Мастер", fontSize = 13.sp)
-                    }
-
-                    OutlinedButton(
-                        onClick = { viewModel.loginAsClient() },
-                        enabled = viewModel.isFormValid(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("Войти как Клиент", fontSize = 13.sp)
-                    }
+            Button(
+                onClick = { viewModel.login() },
+                enabled = viewModel.isLoginValid() && !uiState.isLoading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                if (uiState.isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Text("Войти", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
+            }
 
-                Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-                TextButton(
-                    onClick = { viewModel.registerMaster() },
-                    enabled = viewModel.isFormValid(),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Зарегистрироваться как мастер")
-                }
+            TextButton(
+                onClick = { viewModel.onRegisterClick() },
+                enabled = !uiState.isLoading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Зарегистрироваться", fontSize = 15.sp)
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Вы клиент? Введите email и пароль, которые вам передал ваш мастер.",
+                text = "Клиенты не регистрируются самостоятельно — попросите мастера добавить вас",
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (showClientDialog) {
+            AlertDialog(
+                onDismissRequest = { showClientDialog = false },
+                title = { Text("Информация для клиентов", fontWeight = FontWeight.Bold) },
+                text = {
+                    Text(
+                        "Клиенты не регистрируются самостоятельно.\n\nПопросите мастера добавить вас — он передаст вам email и пароль для входа."
+                    )
+                },
+                confirmButton = {
+                    Button(onClick = { showClientDialog = false }) {
+                        Text("Понятно")
+                    }
+                }
             )
         }
     }

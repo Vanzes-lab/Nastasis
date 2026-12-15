@@ -1,6 +1,6 @@
 package com.nastasis.data.remote.interceptor
 
-import com.nastasis.data.remote.dto.AuthResponseDto
+import com.nastasis.data.remote.dto.AuthResponse
 import com.nastasis.data.remote.token.TokenManager
 import kotlinx.serialization.json.Json
 import okhttp3.Authenticator
@@ -62,7 +62,7 @@ class TokenAuthenticator @Inject constructor(
             val callResponse = client.newCall(request).execute()
             if (callResponse.isSuccessful) {
                 val bodyString = callResponse.body?.string() ?: return null
-                val authResponse = json.decodeFromString<AuthResponseDto>(bodyString)
+                val authResponse = json.decodeFromString<AuthResponse>(bodyString)
                 authResponse.token
             } else {
                 null

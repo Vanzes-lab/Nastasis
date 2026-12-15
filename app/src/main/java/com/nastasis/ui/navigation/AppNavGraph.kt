@@ -81,13 +81,13 @@ fun AppNavGraph(
 
         composable(NavRoutes.WELCOME) {
             WelcomeScreen(
-                onMasterLoggedIn = {
+                onLoginSuccessMaster = {
                     navController.navigate(NavRoutes.MASTER_CALENDAR) {
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
                 },
-                onClientLoggedIn = {
+                onLoginSuccessClient = {
                     navController.navigate(NavRoutes.CLIENT_CALENDAR) {
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
@@ -98,6 +98,23 @@ fun AppNavGraph(
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
+                },
+                onRegisterMaster = {
+                    navController.navigate(NavRoutes.REGISTER_MASTER)
+                }
+            )
+        }
+
+        composable(NavRoutes.REGISTER_MASTER) {
+            RegisterMasterScreen(
+                onRegisterSuccess = {
+                    navController.navigate(NavRoutes.MASTER_CALENDAR) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }
