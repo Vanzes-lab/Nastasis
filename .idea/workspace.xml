@@ -9,26 +9,11 @@
     <option name="autoReloadType" value="NONE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="567b7382-7b31-4771-9e34-50d18696784e" name="Changes" comment="Nastasis Слой данных, сеть и синхронизация &#10;+ Шаг 3: UI каркас и Авторизация &#10;+ Шаг 4.1: Календарь Мастера — Месячная сетка&#10;+ Шаг 4.2: BottomSheet — 30-минутная сетка расписания&#10;Шаг 5: Экран Записи Клиента — Мастер&#10;Шаг 6: Запросы и Чат — Мастер&#10;Шаг 7: Экраны Клиента (Календарь, Запросы, Чат)&#10;Шаг 8: Финальная сборка, MainActivity и Инфраструктура&#10;С исправлением проекта (Gradle)">
+    <list default="true" id="567b7382-7b31-4771-9e34-50d18696784e" name="Changes" comment="Nastasis Alpha перед сборкой">
+      <change beforePath="$PROJECT_DIR$/.gradle/9.9.3/fileHashes/fileHashes.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/9.9.3/fileHashes/fileHashes.lock" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/AndroidManifest.xml" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/AndroidManifest.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/remote/PocketBaseApi.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/remote/PocketBaseApi.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/remote/di/NetworkModule.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/remote/di/NetworkModule.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/remote/dto/AuthDto.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/remote/dto/AuthDto.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/repository/AuthRepository.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/repository/AuthRepository.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/repository/AuthRepositoryImpl.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/repository/AuthRepositoryImpl.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/repository/ScheduleRepository.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/repository/ScheduleRepository.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/repository/ScheduleRepositoryImpl.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/repository/ScheduleRepositoryImpl.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/SyncManager.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/SyncManager.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/UserSessionManager.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/UserSessionManager.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/auth/AuthViewModel.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/auth/AuthViewModel.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/auth/WelcomeScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/auth/WelcomeScreen.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/calendar/ClientCalendarScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/calendar/ClientCalendarScreen.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/calendar/ClientCalendarViewModel.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/calendar/ClientCalendarViewModel.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/calendar/MasterCalendarScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/calendar/MasterCalendarScreen.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/calendar/MasterCalendarViewModel.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/calendar/MasterCalendarViewModel.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/navigation/AppNavGraph.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/navigation/AppNavGraph.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/navigation/NavRoutes.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/navigation/NavRoutes.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/reports/problems/problems-report.html" beforeDir="false" afterPath="$PROJECT_DIR$/build/reports/problems/problems-report.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/gradle.properties" beforeDir="false" afterPath="$PROJECT_DIR$/gradle.properties" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -210,7 +195,8 @@
     <MESSAGE value="Nastasis Слой данных, сеть и синхронизация &#10;+ Шаг 3: UI каркас и Авторизация &#10;+ Шаг 4.1: Календарь Мастера — Месячная сетка&#10;+ Шаг 4.2: BottomSheet — 30-минутная сетка расписания&#10;Шаг 5: Экран Записи Клиента — Мастер&#10;Шаг 6: Запросы и Чат — Мастер&#10;Шаг 7: Экраны Клиента (Календарь, Запросы, Чат)" />
     <MESSAGE value="Nastasis Слой данных, сеть и синхронизация &#10;+ Шаг 3: UI каркас и Авторизация &#10;+ Шаг 4.1: Календарь Мастера — Месячная сетка&#10;+ Шаг 4.2: BottomSheet — 30-минутная сетка расписания&#10;Шаг 5: Экран Записи Клиента — Мастер&#10;Шаг 6: Запросы и Чат — Мастер&#10;Шаг 7: Экраны Клиента (Календарь, Запросы, Чат)&#10;Шаг 8: Финальная сборка, MainActivity и Инфраструктура" />
     <MESSAGE value="Nastasis Слой данных, сеть и синхронизация &#10;+ Шаг 3: UI каркас и Авторизация &#10;+ Шаг 4.1: Календарь Мастера — Месячная сетка&#10;+ Шаг 4.2: BottomSheet — 30-минутная сетка расписания&#10;Шаг 5: Экран Записи Клиента — Мастер&#10;Шаг 6: Запросы и Чат — Мастер&#10;Шаг 7: Экраны Клиента (Календарь, Запросы, Чат)&#10;Шаг 8: Финальная сборка, MainActivity и Инфраструктура&#10;С исправлением проекта (Gradle)" />
-    <option name="LAST_COMMIT_MESSAGE" value="Nastasis Слой данных, сеть и синхронизация &#10;+ Шаг 3: UI каркас и Авторизация &#10;+ Шаг 4.1: Календарь Мастера — Месячная сетка&#10;+ Шаг 4.2: BottomSheet — 30-минутная сетка расписания&#10;Шаг 5: Экран Записи Клиента — Мастер&#10;Шаг 6: Запросы и Чат — Мастер&#10;Шаг 7: Экраны Клиента (Календарь, Запросы, Чат)&#10;Шаг 8: Финальная сборка, MainActivity и Инфраструктура&#10;С исправлением проекта (Gradle)" />
+    <MESSAGE value="Nastasis Alpha перед сборкой" />
+    <option name="LAST_COMMIT_MESSAGE" value="Nastasis Alpha перед сборкой" />
   </component>
   <component name="play_dynamic_filters_status">
     <option name="appIdToCheckInfo">
