@@ -1,6 +1,5 @@
 package com.nastasis.ui.navigation
 
-import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,8 +25,13 @@ import com.nastasis.ui.booking.CreateBookingScreen
 import com.nastasis.ui.calendar.ClientCalendarScreen
 import com.nastasis.ui.calendar.MasterCalendarScreen
 import com.nastasis.ui.chat.ChatScreen
+import com.nastasis.ui.client.ClientsListScreen
+import com.nastasis.ui.client.CreateClientScreen
+import com.nastasis.ui.procedure.ProceduresScreen
 import com.nastasis.ui.requests.ClientRequestsScreen
 import com.nastasis.ui.requests.MasterRequestsScreen
+import com.nastasis.ui.schedule.MasterExceptionsScreen
+import com.nastasis.ui.schedule.MasterScheduleSettingsScreen
 
 @Composable
 fun AppNavGraph(
@@ -77,38 +81,21 @@ fun AppNavGraph(
 
         composable(NavRoutes.WELCOME) {
             WelcomeScreen(
-                onOAuthAuthenticated = { email ->
-                    navController.navigate(NavRoutes.roleSelection(email)) {
-                        launchSingleTop = true
-                    }
-                }
-            )
-        }
-
-        composable(
-            route = NavRoutes.ROLE_SELECTION,
-            arguments = listOf(navArgument("email") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val encodedEmail = backStackEntry.arguments?.getString("email") ?: ""
-            val email = Uri.decode(encodedEmail)
-
-            RoleSelectionScreen(
-                email = email,
-                onRoleMasterSelected = {
+                onMasterLoggedIn = {
                     navController.navigate(NavRoutes.MASTER_CALENDAR) {
-                        popUpTo(NavRoutes.WELCOME) { inclusive = true }
+                        popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
                 },
-                onRoleClientSelected = {
+                onClientLoggedIn = {
                     navController.navigate(NavRoutes.CLIENT_CALENDAR) {
-                        popUpTo(NavRoutes.WELCOME) { inclusive = true }
+                        popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
                 },
                 onClientNotLinked = {
                     navController.navigate(NavRoutes.CLIENT_NOT_LINKED) {
-                        popUpTo(NavRoutes.WELCOME) { inclusive = true }
+                        popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
                 }
@@ -141,6 +128,61 @@ fun AppNavGraph(
                 },
                 onNavigateToRequests = {
                     navController.navigate(NavRoutes.MASTER_REQUESTS)
+                },
+                onNavigateToClients = {
+                    navController.navigate(NavRoutes.CLIENTS_LIST)
+                },
+                onNavigateToProcedures = {
+                    navController.navigate(NavRoutes.PROCEDURES_LIST)
+                },
+                onNavigateToScheduleSettings = {
+                    navController.navigate(NavRoutes.MASTER_SCHEDULE_SETTINGS)
+                },
+                onNavigateToExceptions = {
+                    navController.navigate(NavRoutes.MASTER_EXCEPTIONS)
+                }
+            )
+        }
+
+        composable(NavRoutes.CLIENTS_LIST) {
+            ClientsListScreen(
+                onNavigateToAddClient = {
+                    navController.navigate(NavRoutes.CREATE_CLIENT)
+                },
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(NavRoutes.PROCEDURES_LIST) {
+            ProceduresScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(NavRoutes.MASTER_SCHEDULE_SETTINGS) {
+            MasterScheduleSettingsScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(NavRoutes.MASTER_EXCEPTIONS) {
+            MasterExceptionsScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(NavRoutes.CREATE_CLIENT) {
+            CreateClientScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }

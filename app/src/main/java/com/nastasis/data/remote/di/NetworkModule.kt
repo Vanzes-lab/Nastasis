@@ -20,7 +20,7 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
-    private const val DEFAULT_BASE_URL = "https://your-pocketbase-url.com/api/"
+    private const val DEFAULT_BASE_URL = "http://127.0.0.1:8090/api/"
 
     @Provides
     @Named("baseUrl")

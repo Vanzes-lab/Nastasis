@@ -1,9 +1,14 @@
 package com.nastasis.ui.calendar
 
+import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nastasis.data.local.dao.ClientDao
+import com.nastasis.data.local.dao.MasterDao
 import com.nastasis.data.local.dao.MasterScheduleDao
 import com.nastasis.data.local.dao.MasterScheduleExceptionDao
+import com.nastasis.data.local.dao.ScheduleDao
 import com.nastasis.data.local.entity.MasterScheduleEntity
 import com.nastasis.data.local.entity.MasterScheduleExceptionEntity
 import com.nastasis.data.local.entity.ScheduleEntity
@@ -17,9 +22,12 @@ import com.nastasis.ui.calendar.model.TimeSlotUiModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -27,6 +35,9 @@ import javax.inject.Inject
 class ClientCalendarViewModel @Inject constructor(
     private val sessionManager: UserSessionManager,
     private val scheduleRepository: ScheduleRepository,
+    private val scheduleDao: ScheduleDao,
+    private val masterDao: MasterDao,
+    private val clientDao: ClientDao,
     private val masterScheduleDao: MasterScheduleDao,
     private val masterScheduleExceptionDao: MasterScheduleExceptionDao
 ) : ViewModel() {
@@ -39,6 +50,9 @@ class ClientCalendarViewModel @Inject constructor(
 
     private val _selectedSlotTime = MutableStateFlow<LocalTime?>(null)
     val selectedSlotTime: StateFlow<LocalTime?> = _selectedSlotTime.asStateFlow()
+
+    private val _cancelState = MutableStateFlow(CancelUiState())
+    val cancelState: StateFlow<CancelUiState> = _cancelState.asStateFlow()
 
     private val sessionFlow = sessionManager.sessionState
         .filterIsInstance<SessionState.Authenticated>()
@@ -78,6 +92,7 @@ class ClientCalendarViewModel @Inject constructor(
         Pair(date, session)
     }.flatMapLatest { (date, session) ->
         val masterUuid = session?.masterUuid ?: ""
+        val clientUuid = session?.userUuid ?: ""
         if (date == null || masterUuid.isBlank()) {
             flowOf(null)
         } else {
@@ -88,6 +103,7 @@ class ClientCalendarViewModel @Inject constructor(
             ) { allMasterSchedules, masterSchedules, exceptions ->
                 buildDayScheduleState(
                     date = date,
+                    clientUuid = clientUuid,
                     allMasterSchedules = allMasterSchedules,
                     masterSchedules = masterSchedules,
                     exceptions = exceptions
@@ -115,6 +131,58 @@ class ClientCalendarViewModel @Inject constructor(
     fun dismissBottomSheet() {
         _selectedDate.value = null
         _selectedSlotTime.value = null
+    }
+
+    fun resetCancelState() {
+        _cancelState.value = CancelUiState()
+    }
+
+    fun cancelBookingByClient(scheduleUuid: String, reason: String) {
+        if (reason.trim().length < 20 || _cancelState.value.isCancelling) return
+        viewModelScope.launch {
+            _cancelState.update { it.copy(isCancelling = true) }
+            val schedule = scheduleDao.getByUuid(scheduleUuid)
+            if (schedule == null) {
+                _cancelState.update { it.copy(isCancelling = false) }
+                return@launch
+            }
+
+            scheduleRepository.cancelScheduleWithServer(
+                scheduleUuid = scheduleUuid,
+                reason = reason,
+                isCancelledByMaster = false
+            ).onSuccess {
+                val client = sessionManager.getCurrentSession()?.let { clientDao.getByUuid(it.userUuid) }
+                val master = masterDao.getByUuid(schedule.masterUuid)
+                val clientName = if (client != null) "${client.firstName} ${client.lastName}".trim() else "Клиент"
+
+                val dateFormatted = schedule.date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale("ru")))
+                val timeFormatted = schedule.time.format(DateTimeFormatter.ofPattern("HH:mm"))
+
+                val message = "Клиент $clientName отменил запись на $dateFormatted в $timeFormatted. Причина: ${reason.trim()}"
+
+                val phone = master?.phone ?: ""
+                val cleanPhone = phone.replace(Regex("[^0-9]"), "")
+                val whatsappUrl = "https://wa.me/$cleanPhone?text=${Uri.encode(message)}"
+                val whatsappIntent = Intent(Intent.ACTION_VIEW, Uri.parse(whatsappUrl))
+
+                _cancelState.value = CancelUiState(
+                    isCancelling = false,
+                    isSuccess = true,
+                    isError = false,
+                    message = "Запись успешно отменена",
+                    whatsAppIntent = whatsappIntent
+                )
+            }.onFailure {
+                _cancelState.value = CancelUiState(
+                    isCancelling = false,
+                    isSuccess = false,
+                    isError = true,
+                    message = "Не удалось отменить запись, проверьте доступ к интернету и повторите попытку, либо оповестите мастера/клиента по телефону или whatsapp",
+                    whatsAppIntent = null
+                )
+            }
+        }
     }
 
     private fun buildCalendarDaysForMonth(
@@ -169,6 +237,7 @@ class ClientCalendarViewModel @Inject constructor(
 
     private fun buildDayScheduleState(
         date: LocalDate,
+        clientUuid: String,
         allMasterSchedules: List<ScheduleEntity>,
         masterSchedules: List<MasterScheduleEntity>,
         exceptions: List<MasterScheduleExceptionEntity>
@@ -192,27 +261,36 @@ class ClientCalendarViewModel @Inject constructor(
             return DayScheduleState(date = date, isDayOff = true, isScheduleConfigured = true, slots = emptyList())
         }
 
-        val activeBookings = allMasterSchedules.filter { (it.status == "Active" || it.status == "Draft") && !it.isDeleted }
+        val slotStartTime: LocalTime = startTime
+        val slotEndTime: LocalTime = endTime
+
+        val allBookings = allMasterSchedules.filter { !it.isDeleted }
         val slots = mutableListOf<TimeSlotUiModel>()
 
-        var currentSlotStart = startTime
-        while (currentSlotStart.isBefore(endTime)) {
+        var currentSlotStart = slotStartTime
+        while (currentSlotStart.isBefore(slotEndTime)) {
             val currentSlotEnd = currentSlotStart.plusMinutes(30)
 
-            val booking = activeBookings.find { schedule ->
+            val booking = allBookings.find { schedule ->
                 val bookingStart = schedule.time
                 val bookingEnd = bookingStart.plusMinutes(schedule.duration.toLong())
                 currentSlotStart.isBefore(bookingEnd) && currentSlotEnd.isAfter(bookingStart)
             }
 
             if (booking != null) {
-                // Приватность клиента: для всех броней показывается только "Занято" без имен других клиентов
+                val isMyBooking = (booking.clientUuid == clientUuid)
+                val label = when {
+                    booking.status == "Cancelled" -> "Отменено"
+                    isMyBooking -> "Моя запись"
+                    else -> "Занято"
+                }
+
                 slots.add(
                     TimeSlotUiModel(
                         time = currentSlotStart,
                         isAvailable = false,
                         schedule = booking,
-                        clientName = "Занято",
+                        clientName = label,
                         procedureName = null
                     )
                 )

@@ -5,6 +5,16 @@ import retrofit2.http.*
 
 interface PocketBaseApi {
 
+    // Users Auth & User Creation
+    @POST("collections/users/auth-with-password")
+    suspend fun authWithPassword(@Body body: PasswordAuthRequest): AuthResponse
+
+    @POST("collections/users/auth-refresh")
+    suspend fun authRefresh(): AuthResponse
+
+    @POST("collections/users/records")
+    suspend fun createUser(@Body body: CreateUserRequest): UserRecord
+
     // Masters
     @GET("collections/masters/records")
     suspend fun getMasters(
@@ -12,6 +22,11 @@ interface PocketBaseApi {
         @Query("perPage") perPage: Int = 100,
         @Query("filter") filter: String? = null,
         @Query("sort") sort: String? = "updated"
+    ): PocketBaseListResponse<MasterDto>
+
+    @GET("collections/masters/records")
+    suspend fun getMasterByUuid(
+        @Query("filter") filter: String
     ): PocketBaseListResponse<MasterDto>
 
     @POST("collections/masters/records")
@@ -30,6 +45,11 @@ interface PocketBaseApi {
         @Query("perPage") perPage: Int = 100,
         @Query("filter") filter: String? = null,
         @Query("sort") sort: String? = "updated"
+    ): PocketBaseListResponse<ClientDto>
+
+    @GET("collections/clients/records")
+    suspend fun getClientByEmailOrUuid(
+        @Query("filter") filter: String
     ): PocketBaseListResponse<ClientDto>
 
     @POST("collections/clients/records")
@@ -130,11 +150,4 @@ interface PocketBaseApi {
         @Path("id") id: String,
         @Body body: RequestToBookDto
     ): RequestToBookDto
-
-    // Auth & Token Refresh
-    @POST("collections/users/auth-with-password")
-    suspend fun authWithPassword(@Body request: AuthRequestDto): AuthResponseDto
-
-    @POST("collections/users/auth-refresh")
-    suspend fun authRefresh(): AuthResponseDto
 }

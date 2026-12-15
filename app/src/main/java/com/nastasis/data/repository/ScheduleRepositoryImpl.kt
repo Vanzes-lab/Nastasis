@@ -2,6 +2,9 @@ package com.nastasis.data.repository
 
 import com.nastasis.data.local.dao.ScheduleDao
 import com.nastasis.data.local.entity.ScheduleEntity
+import com.nastasis.data.remote.PocketBaseApi
+import com.nastasis.data.remote.mapper.parseIsoToEpochMs
+import com.nastasis.data.remote.mapper.toDto
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
@@ -10,7 +13,8 @@ import javax.inject.Singleton
 
 @Singleton
 class ScheduleRepositoryImpl @Inject constructor(
-    private val scheduleDao: ScheduleDao
+    private val scheduleDao: ScheduleDao,
+    private val api: PocketBaseApi
 ) : ScheduleRepository {
 
     override fun getSchedulesForMaster(masterUuid: String): Flow<List<ScheduleEntity>> {
@@ -37,7 +41,6 @@ class ScheduleRepositoryImpl @Inject constructor(
     }
 
     override suspend fun saveSchedule(schedule: ScheduleEntity) {
-        // Локальное добавление/обновление маркируется isSynced = false
         val updatedSchedule = schedule.copy(
             timeStamp = System.currentTimeMillis(),
             isSynced = false
@@ -88,6 +91,48 @@ class ScheduleRepositoryImpl @Inject constructor(
         return true
     }
 
+    override suspend fun cancelScheduleWithServer(
+        scheduleUuid: String,
+        reason: String,
+        isCancelledByMaster: Boolean
+    ): Result<Unit> = runCatching {
+        val schedule = scheduleDao.getByUuid(scheduleUuid) ?: throw IllegalStateException("Запись не найдена")
+
+        val updatedSchedule = if (isCancelledByMaster) {
+            schedule.copy(
+                status = "Cancelled",
+                masterCancelReason = reason.trim(),
+                timeStamp = System.currentTimeMillis(),
+                isSynced = false
+            )
+        } else {
+            schedule.copy(
+                status = "Cancelled",
+                clientCancelReason = reason.trim(),
+                timeStamp = System.currentTimeMillis(),
+                isSynced = false
+            )
+        }
+
+        val dto = updatedSchedule.toDto()
+
+        val responseDto = if (!updatedSchedule.id.isNullOrBlank()) {
+            api.updateSchedule(updatedSchedule.id, dto)
+        } else {
+            api.createSchedule(dto)
+        }
+
+        val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
+        val serverId = responseDto.id ?: updatedSchedule.id ?: ""
+
+        val syncedSchedule = updatedSchedule.copy(
+            id = serverId,
+            timeStamp = serverTimeStamp,
+            isSynced = true
+        )
+        scheduleDao.insertOrUpdate(syncedSchedule)
+    }
+
     override suspend fun getChangedSchedulesSince(timeStamp: Long): List<ScheduleEntity> {
         return scheduleDao.getUpdatedSince(timeStamp)
     }
@@ -103,7 +148,6 @@ class ScheduleRepositoryImpl @Inject constructor(
     }
 
     override suspend fun syncWithServer(serverSchedules: List<ScheduleEntity>) {
-        // Серверные записи сохраняются с isSynced = true
         val syncedSchedules = serverSchedules.map { it.copy(isSynced = true) }
         scheduleDao.insertOrUpdateAll(syncedSchedules)
     }

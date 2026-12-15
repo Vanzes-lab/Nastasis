@@ -24,6 +24,11 @@ interface ScheduleRepository {
         reason: String,
         isCancelledByMaster: Boolean
     ): Boolean
+    suspend fun cancelScheduleWithServer(
+        scheduleUuid: String,
+        reason: String,
+        isCancelledByMaster: Boolean
+    ): Result<Unit>
     suspend fun getChangedSchedulesSince(timeStamp: Long): List<ScheduleEntity>
     suspend fun getUnsyncedSchedules(): List<ScheduleEntity>
     suspend fun markSchedulesAsSynced(uuids: List<String>)

@@ -24,7 +24,8 @@ enum class UserRole {
 data class UserSession(
     val userRole: UserRole,
     val userUuid: String,
-    val masterUuid: String? = null
+    val masterUuid: String? = null,
+    val authUserId: String? = null
 )
 
 sealed interface SessionState {
@@ -41,6 +42,7 @@ class UserSessionManager @Inject constructor(
     private val userRoleKey = stringPreferencesKey("user_role")
     private val userUuidKey = stringPreferencesKey("user_uuid")
     private val masterUuidKey = stringPreferencesKey("master_uuid")
+    private val authUserIdKey = stringPreferencesKey("auth_user_id")
 
     /**
      * Поток состояния сессии (Loading -> Authenticated или Unauthenticated)
@@ -50,6 +52,7 @@ class UserSessionManager @Inject constructor(
             val roleStr = prefs[userRoleKey]
             val userUuid = prefs[userUuidKey]
             val masterUuid = prefs[masterUuidKey]
+            val authUserId = prefs[authUserIdKey]
 
             if (roleStr.isNullOrBlank() || userUuid.isNullOrBlank()) {
                 SessionState.Unauthenticated
@@ -59,7 +62,8 @@ class UserSessionManager @Inject constructor(
                     val session = UserSession(
                         userRole = role,
                         userUuid = userUuid,
-                        masterUuid = masterUuid
+                        masterUuid = masterUuid,
+                        authUserId = authUserId
                     )
                     SessionState.Authenticated(session)
                 } catch (e: Exception) {
@@ -69,11 +73,19 @@ class UserSessionManager @Inject constructor(
         }
         .onStart { emit(SessionState.Loading) }
 
-    suspend fun saveSession(userRole: UserRole, userUuid: String, masterUuid: String? = null) {
+    suspend fun saveSession(
+        userRole: UserRole,
+        userUuid: String,
+        masterUuid: String? = null,
+        authUserId: String? = null
+    ) {
         context.dataStore.edit { prefs ->
             prefs[userRoleKey] = userRole.name
             prefs[userUuidKey] = userUuid
             prefs[masterUuidKey] = masterUuid ?: userUuid
+            if (authUserId != null) {
+                prefs[authUserIdKey] = authUserId
+            }
         }
     }
 

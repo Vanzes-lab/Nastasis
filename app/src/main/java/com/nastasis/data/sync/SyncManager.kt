@@ -158,12 +158,20 @@ class SyncManager @Inject constructor(
     }
 
     // ==========================================
-    // 2. PULL: Загрузка изменений с сервера
+    // 2. PULL: Загрузка изменений с сервера (строгий порядок для соблюдения ForeignKeys Room)
     // ==========================================
 
     private suspend fun pullServerChanges() {
-        val session = sessionManager.currentSession ?: return
+        val session = sessionManager.getCurrentSession() ?: return
 
+        // Порядок PULL строго обязателен для ForeignKeys в Room:
+        // 1. masters
+        // 2. clients
+        // 3. procedures
+        // 4. master_schedules
+        // 5. master_schedule_exceptions
+        // 6. schedules
+        // 7. requests_to_book
         pullMasters(session)
         pullClients(session)
         pullProcedures(session)
@@ -200,6 +208,8 @@ class SyncManager @Inject constructor(
                     val local = masterDao.getByUuid(dto.uuid)
                     if (local == null || serverTimeStamp > local.timeStamp) {
                         val entityToSave = dto.toEntity().copy(
+                            id = dto.id,
+                            uuid = dto.uuid,
                             timeStamp = serverTimeStamp,
                             isSynced = true
                         )
@@ -214,11 +224,13 @@ class SyncManager @Inject constructor(
     }
 
     private suspend fun pullClients(session: UserSession) {
-        if (session.userRole == UserRole.CLIENT) return
-
         val maxLocalTimeStamp = clientDao.getMaxTimeStamp() ?: 0L
         val formattedTime = formatFilterTime(maxLocalTimeStamp)
-        val filter = "masterUuid = '${session.userUuid}' && updated > '$formattedTime'"
+
+        val filter = when (session.userRole) {
+            UserRole.MASTER -> "masterUuid = '${session.userUuid}' && updated > '$formattedTime'"
+            UserRole.CLIENT -> "uuid = '${session.userUuid}' && updated > '$formattedTime'"
+        }
 
         var page = 1
         while (true) {
@@ -231,6 +243,9 @@ class SyncManager @Inject constructor(
                     val local = clientDao.getByUuid(dto.uuid)
                     if (local == null || serverTimeStamp > local.timeStamp) {
                         val entityToSave = dto.toEntity().copy(
+                            id = dto.id,
+                            uuid = dto.uuid,
+                            masterUuid = dto.masterUuid,
                             timeStamp = serverTimeStamp,
                             isSynced = true
                         )
@@ -265,6 +280,9 @@ class SyncManager @Inject constructor(
                     val local = procedureDao.getByUuid(dto.uuid)
                     if (local == null || serverTimeStamp > local.timeStamp) {
                         val entityToSave = dto.toEntity().copy(
+                            id = dto.id,
+                            uuid = dto.uuid,
+                            masterUuid = dto.masterUuid,
                             timeStamp = serverTimeStamp,
                             isSynced = true
                         )
@@ -299,6 +317,9 @@ class SyncManager @Inject constructor(
                     val local = masterScheduleDao.getByUuid(dto.uuid)
                     if (local == null || serverTimeStamp > local.timeStamp) {
                         val entityToSave = dto.toEntity().copy(
+                            id = dto.id,
+                            uuid = dto.uuid,
+                            masterUuid = dto.masterUuid,
                             timeStamp = serverTimeStamp,
                             isSynced = true
                         )
@@ -333,6 +354,9 @@ class SyncManager @Inject constructor(
                     val local = masterScheduleExceptionDao.getByUuid(dto.uuid)
                     if (local == null || serverTimeStamp > local.timeStamp) {
                         val entityToSave = dto.toEntity().copy(
+                            id = dto.id,
+                            uuid = dto.uuid,
+                            masterUuid = dto.masterUuid,
                             timeStamp = serverTimeStamp,
                             isSynced = true
                         )
@@ -367,6 +391,10 @@ class SyncManager @Inject constructor(
                     val local = scheduleDao.getByUuid(dto.uuid)
                     if (local == null || serverTimeStamp > local.timeStamp) {
                         val entityToSave = dto.toEntity().copy(
+                            id = dto.id,
+                            uuid = dto.uuid,
+                            masterUuid = dto.masterUuid,
+                            clientUuid = dto.clientUuid,
                             timeStamp = serverTimeStamp,
                             isSynced = true
                         )
@@ -401,6 +429,10 @@ class SyncManager @Inject constructor(
                     val local = requestToBookDao.getByUuid(dto.uuid)
                     if (local == null || serverTimeStamp > local.timeStamp) {
                         val entityToSave = dto.toEntity().copy(
+                            id = dto.id,
+                            uuid = dto.uuid,
+                            masterUuid = dto.masterUuid,
+                            clientUuid = dto.clientUuid,
                             timeStamp = serverTimeStamp,
                             isSynced = true
                         )

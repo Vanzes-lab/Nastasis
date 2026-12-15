@@ -4,23 +4,23 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nastasis.data.repository.AuthRepository
 import com.nastasis.data.sync.UserRole
-import com.nastasis.data.sync.UserSession
 import com.nastasis.data.sync.UserSessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-sealed interface AuthUiState {
-    object Idle : AuthUiState
-    object Loading : AuthUiState
-    data class AuthenticatedOAuth(val email: String) : AuthUiState
-    object ClientNotLinked : AuthUiState
-    data class Success(val session: UserSession) : AuthUiState
-    data class Error(val message: String) : AuthUiState
-}
+data class AuthUiState(
+    val email: String = "",
+    val password: String = "",
+    val isLoading: Boolean = false,
+    val error: String? = null,
+    val isSuccess: Boolean = false,
+    val loggedInRole: UserRole? = null
+)
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
@@ -28,62 +28,111 @@ class AuthViewModel @Inject constructor(
     private val sessionManager: UserSessionManager
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
+    private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
-    fun mockOAuthLogin() {
-        val mockEmail = "test@mail.com"
-        _uiState.value = AuthUiState.AuthenticatedOAuth(mockEmail)
+    fun onEmailChange(email: String) {
+        _uiState.update { it.copy(email = email, error = null) }
     }
 
-    fun selectRoleMaster(email: String) {
+    fun onPasswordChange(password: String) {
+        _uiState.update { it.copy(password = password, error = null) }
+    }
+
+    fun isFormValid(): Boolean {
+        val state = _uiState.value
+        return state.email.contains("@") && state.password.length >= 6
+    }
+
+    fun loginAsMaster() {
+        if (!isFormValid()) {
+            _uiState.update { it.copy(error = "Введите корректный email и пароль от 6 символов") }
+            return
+        }
+
         viewModelScope.launch {
-            _uiState.value = AuthUiState.Loading
-            try {
-                val master = authRepository.authenticateMasterOAuth(
-                    email = email,
-                    firstName = "Мастер",
-                    lastName = "Иванов"
-                )
-                sessionManager.saveSession(
-                    userRole = UserRole.MASTER,
-                    userUuid = master.uuid,
-                    masterUuid = master.uuid
-                )
-                val session = UserSession(UserRole.MASTER, master.uuid, master.uuid)
-                _uiState.value = AuthUiState.Success(session)
-            } catch (e: Exception) {
-                _uiState.value = AuthUiState.Error(e.localizedMessage ?: "Ошибка авторизации мастера")
-            }
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            val email = _uiState.value.email.trim()
+            val password = _uiState.value.password.trim()
+
+            authRepository.loginMaster(email, password)
+                .onSuccess { master ->
+                    sessionManager.saveSession(
+                        userRole = UserRole.MASTER,
+                        userUuid = master.uuid,
+                        masterUuid = master.uuid,
+                        authUserId = master.uuid
+                    )
+                    _uiState.update { it.copy(isLoading = false, isSuccess = true, loggedInRole = UserRole.MASTER) }
+                }
+                .onFailure { exception ->
+                    _uiState.update { it.copy(isLoading = false, error = exception.localizedMessage ?: "Ошибка входа мастера") }
+                }
         }
     }
 
-    fun selectRoleClient(email: String) {
+    fun registerMaster() {
+        if (!isFormValid()) {
+            _uiState.update { it.copy(error = "Введите корректный email и пароль от 6 символов") }
+            return
+        }
+
         viewModelScope.launch {
-            _uiState.value = AuthUiState.Loading
-            try {
-                val client = authRepository.authenticateClientOAuth(email)
-                if (client == null) {
-                    _uiState.value = AuthUiState.ClientNotLinked
-                } else {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            val email = _uiState.value.email.trim()
+            val password = _uiState.value.password.trim()
+
+            authRepository.registerMaster(email, password)
+                .onSuccess { master ->
                     sessionManager.saveSession(
-                        userRole = UserRole.CLIENT,
-                        userUuid = client.uuid,
-                        masterUuid = client.masterUuid
+                        userRole = UserRole.MASTER,
+                        userUuid = master.uuid,
+                        masterUuid = master.uuid,
+                        authUserId = master.uuid
                     )
-                    val session = UserSession(UserRole.CLIENT, client.uuid, client.masterUuid)
-                    _uiState.value = AuthUiState.Success(session)
+                    _uiState.update { it.copy(isLoading = false, isSuccess = true, loggedInRole = UserRole.MASTER) }
                 }
-            } catch (e: Exception) {
-                _uiState.value = AuthUiState.Error(e.localizedMessage ?: "Ошибка авторизации клиента")
-            }
+                .onFailure { exception ->
+                    _uiState.update { it.copy(isLoading = false, error = exception.localizedMessage ?: "Ошибка регистрации мастера") }
+                }
+        }
+    }
+
+    fun loginAsClient() {
+        if (!isFormValid()) {
+            _uiState.update { it.copy(error = "Введите корректный email и пароль от 6 символов") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            val email = _uiState.value.email.trim()
+            val password = _uiState.value.password.trim()
+
+            authRepository.loginClient(email, password)
+                .onSuccess { client ->
+                    if (client == null) {
+                        _uiState.update { it.copy(isLoading = false, error = "CLIENT_NOT_LINKED") }
+                    } else {
+                        sessionManager.saveSession(
+                            userRole = UserRole.CLIENT,
+                            userUuid = client.uuid,
+                            masterUuid = client.masterUuid,
+                            authUserId = client.uuid
+                        )
+                        _uiState.update { it.copy(isLoading = false, isSuccess = true, loggedInRole = UserRole.CLIENT) }
+                    }
+                }
+                .onFailure { exception ->
+                    _uiState.update { it.copy(isLoading = false, error = exception.localizedMessage ?: "Ошибка входа клиента") }
+                }
         }
     }
 
     fun logout() {
         viewModelScope.launch {
             sessionManager.logout()
-            _uiState.value = AuthUiState.Idle
+            _uiState.value = AuthUiState()
         }
     }
 }

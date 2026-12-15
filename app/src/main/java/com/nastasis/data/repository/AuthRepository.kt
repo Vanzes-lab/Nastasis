@@ -4,15 +4,28 @@ import com.nastasis.data.local.entity.ClientEntity
 import com.nastasis.data.local.entity.MasterEntity
 
 interface AuthRepository {
-    suspend fun authenticateMasterOAuth(
+    suspend fun registerMaster(
         email: String,
-        firstName: String,
-        lastName: String,
-        phone: String = "",
-        description: String = ""
-    ): MasterEntity
+        password: String,
+        firstName: String = "Мастер",
+        lastName: String = "",
+        phone: String = ""
+    ): Result<MasterEntity>
 
-    suspend fun authenticateClientOAuth(email: String): ClientEntity?
+    suspend fun loginMaster(
+        email: String,
+        password: String
+    ): Result<MasterEntity>
+
+    suspend fun loginClient(
+        email: String,
+        password: String
+    ): Result<ClientEntity?>
+
+    suspend fun createClientUser(
+        email: String,
+        password: String
+    ): Result<String>
 
     suspend fun getMasterByEmail(email: String): MasterEntity?
     suspend fun getClientByEmail(email: String): ClientEntity?
