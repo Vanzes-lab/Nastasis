@@ -9,6 +9,7 @@ import com.nastasis.data.remote.dto.CreateUserRequest
 import com.nastasis.data.remote.dto.PasswordAuthRequest
 import com.nastasis.data.remote.mapper.toEntity
 import com.nastasis.data.remote.token.TokenManager
+import retrofit2.HttpException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,20 +28,27 @@ class AuthRepositoryImpl @Inject constructor(
         lastName: String,
         phone: String
     ): Result<MasterEntity> = runCatching {
-        // 1. Создать пользователя в PocketBase users collection (uuid = userRecord.id)
         val createUserRequest = CreateUserRequest(
             email = email,
             password = password,
             passwordConfirm = password,
-            name = "$firstName $lastName".trim()
+            name = "$firstName $lastName".trim(),
+            emailVisibility = true
         )
-        val userRecord = api.createUser(createUserRequest)
 
-        // 2. Авторизоваться и сохранить токен
+        val userRecord = try {
+            api.createUser(createUserRequest)
+        } catch (e: HttpException) {
+            val errorBody = e.response()?.errorBody()?.string()
+            if (e.code() == 400 && (errorBody?.contains("validation_not_unique") == true || errorBody?.contains("email") == true)) {
+                throw EmailAlreadyRegisteredException()
+            }
+            throw e
+        }
+
         val authResponse = api.authWithPassword(PasswordAuthRequest(email, password))
         tokenManager.saveToken(authResponse.token)
 
-        // 3. Создать локальный MasterEntity (uuid = userRecord.id, id = null, isSynced = false)
         val master = MasterEntity(
             uuid = userRecord.id,
             id = null,
@@ -62,12 +70,10 @@ class AuthRepositoryImpl @Inject constructor(
         email: String,
         password: String
     ): Result<MasterEntity> = runCatching {
-        // 1. Вход и сохранение токена
         val authResponse = api.authWithPassword(PasswordAuthRequest(email, password))
         tokenManager.saveToken(authResponse.token)
         val record = authResponse.record
 
-        // 2. Запрос мастера с сервера по uuid = record.id
         val serverResponse = try {
             api.getMasterByUuid("uuid='${record.id}'")
         } catch (e: Exception) {
@@ -85,13 +91,13 @@ class AuthRepositoryImpl @Inject constructor(
             masterDao.insertOrUpdate(masterEntity)
             masterEntity
         } else {
-            // Если на сервере записи мастера еще нет (не был ссинхронен)
-            var localMaster = masterDao.getByUuid(record.id) ?: masterDao.getByEmail(record.email)
+            val recordEmail = record.email ?: email
+            var localMaster = masterDao.getByUuid(record.id) ?: masterDao.getByEmail(recordEmail)
             if (localMaster == null) {
                 localMaster = MasterEntity(
                     uuid = record.id,
                     id = null,
-                    email = record.email,
+                    email = recordEmail,
                     firstName = record.name.ifBlank { "Мастер" },
                     lastName = "",
                     phone = "",
@@ -112,14 +118,13 @@ class AuthRepositoryImpl @Inject constructor(
         email: String,
         password: String
     ): Result<ClientEntity?> = runCatching {
-        // 1. Вход и сохранение токена
         val authResponse = api.authWithPassword(PasswordAuthRequest(email, password))
         tokenManager.saveToken(authResponse.token)
         val record = authResponse.record
+        val recordEmail = record.email ?: email
 
-        // 2. Искать клиента на сервере по uuid = record.id или email = record.email
         val serverResponse = try {
-            api.getClientByEmailOrUuid("uuid='${record.id}' || email='${record.email}'")
+            api.getClientByEmailOrUuid("uuid='${record.id}' || email='$recordEmail'")
         } catch (e: Exception) {
             null
         }
@@ -129,7 +134,6 @@ class AuthRepositoryImpl @Inject constructor(
         if (serverClientDto != null) {
             val masterUuid = serverClientDto.masterUuid
 
-            // Соблюдение ForeignKey: Проверяем наличие мастера в Room перед вставкой клиента
             if (masterUuid.isNotBlank() && masterDao.getByUuid(masterUuid) == null) {
                 val masterServerResponse = try {
                     api.getMasterByUuid("uuid='$masterUuid'")
@@ -156,8 +160,7 @@ class AuthRepositoryImpl @Inject constructor(
             clientDao.insertOrUpdate(clientEntity)
             clientEntity
         } else {
-            // Локальный поиск
-            val localClient = clientDao.getByEmail(record.email) ?: clientDao.getByUuid(record.id)
+            val localClient = clientDao.getByEmail(recordEmail) ?: clientDao.getByUuid(record.id)
             localClient
         }
     }
@@ -166,13 +169,22 @@ class AuthRepositoryImpl @Inject constructor(
         email: String,
         password: String
     ): Result<String> = runCatching {
-        val userRecord = api.createUser(
-            CreateUserRequest(
-                email = email,
-                password = password,
-                passwordConfirm = password
+        val userRecord = try {
+            api.createUser(
+                CreateUserRequest(
+                    email = email,
+                    password = password,
+                    passwordConfirm = password,
+                    emailVisibility = true
+                )
             )
-        )
+        } catch (e: HttpException) {
+            val errorBody = e.response()?.errorBody()?.string()
+            if (e.code() == 400 && (errorBody?.contains("validation_not_unique") == true || errorBody?.contains("email") == true)) {
+                throw EmailAlreadyRegisteredException()
+            }
+            throw e
+        }
         userRecord.id
     }
 

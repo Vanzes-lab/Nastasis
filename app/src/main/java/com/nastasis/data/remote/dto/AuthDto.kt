@@ -14,13 +14,14 @@ data class CreateUserRequest(
     @SerialName("email") val email: String,
     @SerialName("password") val password: String,
     @SerialName("passwordConfirm") val passwordConfirm: String,
-    @SerialName("name") val name: String = ""
+    @SerialName("name") val name: String = "",
+    @SerialName("emailVisibility") val emailVisibility: Boolean = true
 )
 
 @Serializable
 data class UserRecord(
     @SerialName("id") val id: String,
-    @SerialName("email") val email: String,
+    @SerialName("email") val email: String? = null,
     @SerialName("name") val name: String = ""
 )
 

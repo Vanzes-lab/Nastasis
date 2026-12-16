@@ -3,12 +3,14 @@ package com.nastasis.ui.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nastasis.data.repository.AuthRepository
+import com.nastasis.data.repository.EmailAlreadyRegisteredException
 import com.nastasis.data.sync.UserRole
 import com.nastasis.data.sync.UserSessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 import javax.inject.Inject
 
 const val MIN_PASSWORD_LENGTH = 8
@@ -164,7 +166,18 @@ class AuthViewModel @Inject constructor(
                 _uiState.update { it.copy(isLoading = false) }
                 _events.send(AuthEvent.NavigateToMasterCalendar)
             }.onFailure { exception ->
-                _uiState.update { it.copy(isLoading = false, error = exception.localizedMessage ?: "Ошибка регистрации мастера") }
+                val errorMessage = when (exception) {
+                    is EmailAlreadyRegisteredException -> "Такая почта уже зарегистрирована. Войдите или используйте другой email."
+                    is HttpException -> {
+                        if (exception.code() == 400) {
+                            "Такая почта уже зарегистрирована. Войдите или используйте другой email."
+                        } else {
+                            exception.localizedMessage ?: "Ошибка регистрации мастера"
+                        }
+                    }
+                    else -> exception.localizedMessage ?: "Ошибка регистрации мастера"
+                }
+                _uiState.update { it.copy(isLoading = false, error = errorMessage) }
             }
         }
     }
