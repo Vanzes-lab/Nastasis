@@ -22,4 +22,8 @@ class SyncStatusManager @Inject constructor() {
     fun updateStatus(status: SyncStatus) {
         _syncStatus.value = status
     }
+
+    fun setStatus(status: SyncStatus) {
+        _syncStatus.value = status
+    }
 }

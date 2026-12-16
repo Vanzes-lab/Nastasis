@@ -1,5 +1,6 @@
 package com.nastasis.ui.auth
 
+import android.util.Patterns
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,6 +36,7 @@ fun WelcomeScreen(
     var passwordVisible by remember { mutableStateOf(false) }
     var showClientDialog by remember { mutableStateOf(false) }
 
+    val isEmailError = uiState.email.isNotEmpty() && !Patterns.EMAIL_ADDRESS.matcher(uiState.email.trim()).matches()
     val isPasswordError = uiState.password.isNotEmpty() && uiState.password.length < MIN_PASSWORD_LENGTH
 
     LaunchedEffect(Unit) {
@@ -45,6 +47,7 @@ fun WelcomeScreen(
                 is AuthEvent.NavigateToClientNotLinked -> onClientNotLinked()
                 is AuthEvent.NavigateToRegisterMaster -> onRegisterMaster()
                 is AuthEvent.ShowClientCannotRegisterDialog -> showClientDialog = true
+                is AuthEvent.NavigateToWelcome -> {}
             }
         }
     }
@@ -77,7 +80,6 @@ fun WelcomeScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Переключатель роли (Switch)
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -111,6 +113,12 @@ fun WelcomeScreen(
                 label = { Text("Email") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
+                isError = isEmailError,
+                supportingText = {
+                    if (isEmailError) {
+                        Text("Введите корректный Email", color = MaterialTheme.colorScheme.error)
+                    }
+                },
                 modifier = Modifier.fillMaxWidth()
             )
 

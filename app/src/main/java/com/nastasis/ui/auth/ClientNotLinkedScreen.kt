@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -15,9 +16,17 @@ import androidx.hilt.navigation.compose.hiltViewModel
 
 @Composable
 fun ClientNotLinkedScreen(
-    onLogoutClick: () -> Unit,
+    onLoggedOut: () -> Unit,
     viewModel: AuthViewModel = hiltViewModel()
 ) {
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            if (event is AuthEvent.NavigateToWelcome) {
+                onLoggedOut()
+            }
+        }
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -60,7 +69,6 @@ fun ClientNotLinkedScreen(
             Button(
                 onClick = {
                     viewModel.logout()
-                    onLogoutClick()
                 },
                 modifier = Modifier
                     .fillMaxWidth()

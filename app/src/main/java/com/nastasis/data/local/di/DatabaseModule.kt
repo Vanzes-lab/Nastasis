@@ -1,25 +1,20 @@
 package com.nastasis.data.local.di
 
 import android.content.Context
-import android.util.Base64
+import android.database.sqlite.SQLiteException
+import android.util.Log
 import androidx.room.Room
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.nastasis.data.local.AppDatabase
-import com.nastasis.data.local.dao.ClientDao
-import com.nastasis.data.local.dao.MasterDao
-import com.nastasis.data.local.dao.MasterScheduleDao
-import com.nastasis.data.local.dao.MasterScheduleExceptionDao
-import com.nastasis.data.local.dao.ProcedureDao
-import com.nastasis.data.local.dao.RequestToBookDao
-import com.nastasis.data.local.dao.ScheduleDao
+import com.nastasis.data.local.dao.*
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-//import net.sqlcipher.database.SupportOpenHelperFactory
 import net.sqlcipher.database.SupportFactory
+import java.io.File
 import java.security.SecureRandom
 import javax.inject.Singleton
 
@@ -27,20 +22,16 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    private const val SECURE_PREFS_NAME = "secure_db_prefs"
+    private const val PASSPHRASE_KEY = "db_passphrase_key"
     private const val DATABASE_NAME = "nastasis_encrypted.db"
-    private const val SECURE_PREFS_NAME = "db_encryption_prefs"
-    private const val PASSPHRASE_KEY = "sqlcipher_passphrase"
 
-    /**
-     * Безопасно генерирует при первом запуске 256-битный (32 байта) криптографический случайный ключ
-     * и сохраняет его в EncryptedSharedPreferences (с использованием Android Keystore MasterKey).
-     */
     private fun getOrCreatePassphrase(context: Context): ByteArray {
         val masterKey = MasterKey.Builder(context)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
             .build()
 
-        val encryptedPrefs = EncryptedSharedPreferences.create(
+        val sharedPreferences = EncryptedSharedPreferences.create(
             context,
             SECURE_PREFS_NAME,
             masterKey,
@@ -48,15 +39,53 @@ object DatabaseModule {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
 
-        var passphraseBase64 = encryptedPrefs.getString(PASSPHRASE_KEY, null)
-        if (passphraseBase64 == null) {
+        var passphraseString = sharedPreferences.getString(PASSPHRASE_KEY, null)
+        if (passphraseString == null) {
             val randomBytes = ByteArray(32)
             SecureRandom().nextBytes(randomBytes)
-            passphraseBase64 = Base64.encodeToString(randomBytes, Base64.NO_WRAP)
-            encryptedPrefs.edit().putString(PASSPHRASE_KEY, passphraseBase64).apply()
+            passphraseString = randomBytes.joinToString("") { "%02x".format(it) }
+            sharedPreferences.edit().putString(PASSPHRASE_KEY, passphraseString).apply()
+        }
+        return passphraseString.toByteArray(Charsets.UTF_8)
+    }
+
+    private fun openOrRecreateDatabase(context: Context, passphrase: ByteArray): AppDatabase {
+        fun buildDatabase(): AppDatabase {
+            val factory = SupportFactory(passphrase)
+            return Room.databaseBuilder(
+                context.applicationContext,
+                AppDatabase::class.java,
+                DATABASE_NAME
+            )
+                .openHelperFactory(factory)
+                .fallbackToDestructiveMigration()
+                .build()
         }
 
-        return Base64.decode(passphraseBase64, Base64.NO_WRAP)
+        return try {
+            val db = buildDatabase()
+            // Форсируем открытие базы данных для немедленной проверки ключа SQLCipher
+            db.openHelper.writableDatabase
+            db
+        } catch (e: Exception) {
+            val msg = e.message ?: ""
+            if (e is SQLiteException || msg.contains("file is not a database", ignoreCase = true) || msg.contains("not a database", ignoreCase = true)) {
+                Log.w("DatabaseModule", "SQLCipher passphrase mismatch or corrupt database file. Deleting and recreating...", e)
+                val dbFile = context.getDatabasePath(DATABASE_NAME)
+                listOf(
+                    dbFile,
+                    File("${dbFile.absolutePath}-shm"),
+                    File("${dbFile.absolutePath}-wal")
+                ).forEach { file ->
+                    if (file.exists()) {
+                        file.delete()
+                    }
+                }
+                buildDatabase()
+            } else {
+                throw e
+            }
+        }
     }
 
     @Provides
@@ -65,17 +94,7 @@ object DatabaseModule {
         @ApplicationContext context: Context
     ): AppDatabase {
         val passphrase = getOrCreatePassphrase(context)
-        //val factory = SupportOpenHelperFactory(passphrase)
-        val factory = SupportFactory(passphrase)
-
-        return Room.databaseBuilder(
-            context,
-            AppDatabase::class.java,
-            DATABASE_NAME
-        )
-            .openHelperFactory(factory)
-            .fallbackToDestructiveMigration()
-            .build()
+        return openOrRecreateDatabase(context, passphrase)
     }
 
     @Provides

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.nastasis.data.local.dao.ProcedureDao
 import com.nastasis.data.local.entity.ProcedureEntity
 import com.nastasis.data.sync.SessionState
+import com.nastasis.data.sync.SyncTrigger
 import com.nastasis.data.sync.UserSessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,7 +18,8 @@ import javax.inject.Inject
 @HiltViewModel
 class ProceduresViewModel @Inject constructor(
     private val sessionManager: UserSessionManager,
-    private val procedureDao: ProcedureDao
+    private val procedureDao: ProcedureDao,
+    private val syncTrigger: SyncTrigger
 ) : ViewModel() {
 
     private val masterUuidFlow: Flow<String> = sessionManager.sessionState
@@ -49,12 +51,14 @@ class ProceduresViewModel @Inject constructor(
                 isSynced = false
             )
             procedureDao.insertOrUpdate(procedure)
+            syncTrigger.requestSync()
         }
     }
 
     fun deleteProcedure(procedure: ProcedureEntity) {
         viewModelScope.launch {
             procedureDao.softDeleteByUuid(procedure.uuid)
+            syncTrigger.requestSync()
         }
     }
 }

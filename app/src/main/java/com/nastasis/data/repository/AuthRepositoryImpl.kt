@@ -6,9 +6,13 @@ import com.nastasis.data.local.entity.ClientEntity
 import com.nastasis.data.local.entity.MasterEntity
 import com.nastasis.data.remote.PocketBaseApi
 import com.nastasis.data.remote.dto.CreateUserRequest
+import com.nastasis.data.remote.dto.MasterDto
+import com.nastasis.data.remote.dto.ClientDto
 import com.nastasis.data.remote.dto.PasswordAuthRequest
+import com.nastasis.data.remote.mapper.parseIsoToEpochMs
 import com.nastasis.data.remote.mapper.toEntity
 import com.nastasis.data.remote.token.TokenManager
+import com.nastasis.data.sync.SyncTrigger
 import retrofit2.HttpException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,7 +22,8 @@ class AuthRepositoryImpl @Inject constructor(
     private val masterDao: MasterDao,
     private val clientDao: ClientDao,
     private val api: PocketBaseApi,
-    private val tokenManager: TokenManager
+    private val tokenManager: TokenManager,
+    private val syncTrigger: SyncTrigger
 ) : AuthRepository {
 
     override suspend fun registerMaster(
@@ -46,12 +51,39 @@ class AuthRepositoryImpl @Inject constructor(
             throw e
         }
 
-        val authResponse = api.authWithPassword(PasswordAuthRequest(email, password))
+        val authResponse = try {
+            api.authWithPassword(PasswordAuthRequest(email, password))
+        } catch (e: HttpException) {
+            if (e.code() == 400) {
+                throw InvalidCredentialsException()
+            }
+            throw e
+        }
         tokenManager.saveToken(authResponse.token)
 
+        val now = System.currentTimeMillis()
+        val masterDto = MasterDto(
+            uuid = userRecord.id,
+            email = email,
+            firstName = firstName.ifBlank { "Мастер" },
+            lastName = lastName,
+            phone = phone,
+            description = "",
+            status = "Not Verified",
+            isDeleted = false,
+            updated = ""
+        )
+
+        val serverMasterDto = try {
+            api.createMaster(masterDto)
+        } catch (e: Exception) {
+            null
+        }
+
+        val serverTimeStamp = serverMasterDto?.updated?.let { parseIsoToEpochMs(it) } ?: now
         val master = MasterEntity(
             uuid = userRecord.id,
-            id = null,
+            id = serverMasterDto?.id,
             email = email,
             firstName = firstName.ifBlank { "Мастер" },
             lastName = lastName,
@@ -59,10 +91,11 @@ class AuthRepositoryImpl @Inject constructor(
             description = "",
             password = null,
             status = "Not Verified",
-            timeStamp = System.currentTimeMillis(),
-            isSynced = false
+            timeStamp = serverTimeStamp,
+            isSynced = (serverMasterDto != null)
         )
         masterDao.insertOrUpdate(master)
+        syncTrigger.requestSync()
         master
     }
 
@@ -70,7 +103,14 @@ class AuthRepositoryImpl @Inject constructor(
         email: String,
         password: String
     ): Result<MasterEntity> = runCatching {
-        val authResponse = api.authWithPassword(PasswordAuthRequest(email, password))
+        val authResponse = try {
+            api.authWithPassword(PasswordAuthRequest(email, password))
+        } catch (e: HttpException) {
+            if (e.code() == 400) {
+                throw InvalidCredentialsException()
+            }
+            throw e
+        }
         tokenManager.saveToken(authResponse.token)
         val record = authResponse.record
 
@@ -80,45 +120,39 @@ class AuthRepositoryImpl @Inject constructor(
             null
         }
 
-        val serverMasterDto = serverResponse?.items?.firstOrNull()
-
-        val master = if (serverMasterDto != null) {
-            val masterEntity = serverMasterDto.toEntity().copy(
-                id = serverMasterDto.id,
-                uuid = serverMasterDto.uuid,
-                isSynced = true
-            )
-            masterDao.insertOrUpdate(masterEntity)
-            masterEntity
-        } else {
-            val recordEmail = record.email ?: email
-            var localMaster = masterDao.getByUuid(record.id) ?: masterDao.getByEmail(recordEmail)
-            if (localMaster == null) {
-                localMaster = MasterEntity(
-                    uuid = record.id,
-                    id = null,
-                    email = recordEmail,
-                    firstName = record.name.ifBlank { "Мастер" },
-                    lastName = "",
-                    phone = "",
-                    description = "",
-                    password = null,
-                    status = "Active",
-                    timeStamp = System.currentTimeMillis(),
-                    isSynced = false
-                )
-                masterDao.insertOrUpdate(localMaster)
-            }
-            localMaster
+        if (serverResponse == null || serverResponse.items.isEmpty()) {
+            throw MasterNotAuthorizedException()
         }
-        master
+
+        val serverMasterDto = serverResponse.items.first()
+        if (serverMasterDto.status == "Blocked") {
+            throw MasterBlockedException()
+        }
+
+        val serverTimeStamp = parseIsoToEpochMs(serverMasterDto.updated)
+        val masterEntity = serverMasterDto.toEntity().copy(
+            id = serverMasterDto.id,
+            uuid = serverMasterDto.uuid,
+            timeStamp = serverTimeStamp,
+            isSynced = true
+        )
+        masterDao.insertOrUpdate(masterEntity)
+        syncTrigger.requestSync()
+        masterEntity
     }
 
     override suspend fun loginClient(
         email: String,
         password: String
     ): Result<ClientEntity?> = runCatching {
-        val authResponse = api.authWithPassword(PasswordAuthRequest(email, password))
+        val authResponse = try {
+            api.authWithPassword(PasswordAuthRequest(email, password))
+        } catch (e: HttpException) {
+            if (e.code() == 400) {
+                throw InvalidCredentialsException()
+            }
+            throw e
+        }
         tokenManager.saveToken(authResponse.token)
         val record = authResponse.record
         val recordEmail = record.email ?: email
@@ -158,9 +192,13 @@ class AuthRepositoryImpl @Inject constructor(
                 isSynced = true
             )
             clientDao.insertOrUpdate(clientEntity)
+            syncTrigger.requestSync()
             clientEntity
         } else {
             val localClient = clientDao.getByEmail(recordEmail) ?: clientDao.getByUuid(record.id)
+            if (localClient != null) {
+                syncTrigger.requestSync()
+            }
             localClient
         }
     }
@@ -185,6 +223,7 @@ class AuthRepositoryImpl @Inject constructor(
             }
             throw e
         }
+        syncTrigger.requestSync()
         userRecord.id
     }
 
@@ -195,10 +234,12 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun registerOrUpdateMaster(master: MasterEntity) {
         masterDao.insertOrUpdate(master.copy(timeStamp = System.currentTimeMillis()))
+        syncTrigger.requestSync()
     }
 
     override suspend fun registerOrUpdateClient(client: ClientEntity) {
         clientDao.insertOrUpdate(client.copy(timeStamp = System.currentTimeMillis()))
+        syncTrigger.requestSync()
     }
 
     override suspend fun getChangedMastersSince(timeStamp: Long): List<MasterEntity> = masterDao.getUpdatedSince(timeStamp)

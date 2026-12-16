@@ -4,20 +4,8 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.nastasis.data.local.converter.DateConverters
-import com.nastasis.data.local.dao.ClientDao
-import com.nastasis.data.local.dao.MasterDao
-import com.nastasis.data.local.dao.MasterScheduleDao
-import com.nastasis.data.local.dao.MasterScheduleExceptionDao
-import com.nastasis.data.local.dao.ProcedureDao
-import com.nastasis.data.local.dao.RequestToBookDao
-import com.nastasis.data.local.dao.ScheduleDao
-import com.nastasis.data.local.entity.ClientEntity
-import com.nastasis.data.local.entity.MasterEntity
-import com.nastasis.data.local.entity.MasterScheduleEntity
-import com.nastasis.data.local.entity.MasterScheduleExceptionEntity
-import com.nastasis.data.local.entity.ProcedureEntity
-import com.nastasis.data.local.entity.RequestToBookEntity
-import com.nastasis.data.local.entity.ScheduleEntity
+import com.nastasis.data.local.dao.*
+import com.nastasis.data.local.entity.*
 
 @Database(
     entities = [
@@ -29,7 +17,7 @@ import com.nastasis.data.local.entity.ScheduleEntity
         ScheduleEntity::class,
         RequestToBookEntity::class
     ],
-    version = 1,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(DateConverters::class)

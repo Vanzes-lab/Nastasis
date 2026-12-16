@@ -1,5 +1,6 @@
 package com.nastasis.ui.client
 
+import android.util.Patterns
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -13,7 +14,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nastasis.ui.auth.MIN_PASSWORD_LENGTH
 import com.nastasis.ui.component.AppScaffold
+import com.nastasis.ui.util.PhoneUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -22,6 +25,11 @@ fun CreateClientScreen(
     viewModel: CreateClientViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val isEmailError = uiState.email.isNotEmpty() && !Patterns.EMAIL_ADDRESS.matcher(uiState.email.trim()).matches()
+    val cleanPhone10 = PhoneUtils.getClean10Digits(uiState.phone)
+    val isPhoneError = cleanPhone10.length in 1..9
+    val isPasswordError = uiState.password.isNotEmpty() && uiState.password.length < MIN_PASSWORD_LENGTH
 
     AppScaffold(
         title = "Добавить клиента",
@@ -60,15 +68,28 @@ fun CreateClientScreen(
                     label = { Text("Email") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true,
+                    isError = isEmailError,
+                    supportingText = {
+                        if (isEmailError) {
+                            Text("Введите корректный Email", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 OutlinedTextField(
                     value = uiState.phone,
                     onValueChange = { viewModel.onPhoneChange(it) },
-                    label = { Text("Телефон (например: +79991112233)") },
+                    label = { Text("Телефон") },
+                    placeholder = { Text("+7 (XXX) XXX-XX-XX") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
+                    isError = isPhoneError,
+                    supportingText = {
+                        if (isPhoneError) {
+                            Text("Введите номер в формате +7 (XXX) XXX-XX-XX", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -77,8 +98,15 @@ fun CreateClientScreen(
                     onValueChange = { viewModel.onPasswordChange(it) },
                     label = { Text("Пароль для клиента") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    supportingText = { Text("Передайте этот пароль клиенту для входа") }
+                    isError = isPasswordError,
+                    supportingText = {
+                        if (isPasswordError) {
+                            Text("Минимум $MIN_PASSWORD_LENGTH символов", color = MaterialTheme.colorScheme.error)
+                        } else {
+                            Text("Передайте этот пароль клиенту для входа")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 uiState.error?.let { err ->

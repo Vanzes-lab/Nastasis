@@ -80,7 +80,7 @@ interface PocketBaseApi {
     ): ProcedureDto
 
     // MasterSchedules
-    @GET("collections/master_schedules/records")
+    @GET("collections/master_schedule/records")
     suspend fun getMasterSchedules(
         @Query("page") page: Int = 1,
         @Query("perPage") perPage: Int = 100,
@@ -88,10 +88,10 @@ interface PocketBaseApi {
         @Query("sort") sort: String? = "updated"
     ): PocketBaseListResponse<MasterScheduleDto>
 
-    @POST("collections/master_schedules/records")
+    @POST("collections/master_schedule/records")
     suspend fun createMasterSchedule(@Body body: MasterScheduleDto): MasterScheduleDto
 
-    @PATCH("collections/master_schedules/records/{id}")
+    @PATCH("collections/master_schedule/records/{id}")
     suspend fun updateMasterSchedule(
         @Path("id") id: String,
         @Body body: MasterScheduleDto
@@ -116,7 +116,7 @@ interface PocketBaseApi {
     ): MasterScheduleExceptionDto
 
     // Schedules
-    @GET("collections/schedules/records")
+    @GET("collections/schedule/records")
     suspend fun getSchedules(
         @Query("page") page: Int = 1,
         @Query("perPage") perPage: Int = 100,
@@ -124,10 +124,10 @@ interface PocketBaseApi {
         @Query("sort") sort: String? = "updated"
     ): PocketBaseListResponse<ScheduleDto>
 
-    @POST("collections/schedules/records")
+    @POST("collections/schedule/records")
     suspend fun createSchedule(@Body body: ScheduleDto): ScheduleDto
 
-    @PATCH("collections/schedules/records/{id}")
+    @PATCH("collections/schedule/records/{id}")
     suspend fun updateSchedule(
         @Path("id") id: String,
         @Body body: ScheduleDto

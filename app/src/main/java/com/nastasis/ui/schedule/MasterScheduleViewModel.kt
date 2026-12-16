@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.nastasis.data.local.dao.MasterScheduleDao
 import com.nastasis.data.local.entity.MasterScheduleEntity
 import com.nastasis.data.sync.SessionState
+import com.nastasis.data.sync.SyncTrigger
 import com.nastasis.data.sync.UserSessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,7 +19,8 @@ import javax.inject.Inject
 @HiltViewModel
 class MasterScheduleViewModel @Inject constructor(
     private val sessionManager: UserSessionManager,
-    private val masterScheduleDao: MasterScheduleDao
+    private val masterScheduleDao: MasterScheduleDao,
+    private val syncTrigger: SyncTrigger
 ) : ViewModel() {
 
     private val masterUuidFlow: Flow<String> = sessionManager.sessionState
@@ -97,6 +99,7 @@ class MasterScheduleViewModel @Inject constructor(
                 it.copy(timeStamp = System.currentTimeMillis(), isSynced = false)
             }
             masterScheduleDao.insertOrUpdateAll(updatedSchedules)
+            syncTrigger.requestSync()
             _isSaving.value = false
             _isSuccess.value = true
         }

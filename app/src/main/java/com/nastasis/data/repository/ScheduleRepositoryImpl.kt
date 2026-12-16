@@ -5,6 +5,7 @@ import com.nastasis.data.local.entity.ScheduleEntity
 import com.nastasis.data.remote.PocketBaseApi
 import com.nastasis.data.remote.mapper.parseIsoToEpochMs
 import com.nastasis.data.remote.mapper.toDto
+import com.nastasis.data.sync.SyncTrigger
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +15,8 @@ import javax.inject.Singleton
 @Singleton
 class ScheduleRepositoryImpl @Inject constructor(
     private val scheduleDao: ScheduleDao,
-    private val api: PocketBaseApi
+    private val api: PocketBaseApi,
+    private val syncTrigger: SyncTrigger
 ) : ScheduleRepository {
 
     override fun getSchedulesForMaster(masterUuid: String): Flow<List<ScheduleEntity>> {
@@ -46,6 +48,7 @@ class ScheduleRepositoryImpl @Inject constructor(
             isSynced = false
         )
         scheduleDao.insertOrUpdate(updatedSchedule)
+        syncTrigger.requestSync()
     }
 
     override suspend fun checkTimeConflict(
@@ -88,6 +91,7 @@ class ScheduleRepositoryImpl @Inject constructor(
             )
         }
         scheduleDao.insertOrUpdate(updatedSchedule)
+        syncTrigger.requestSync()
         return true
     }
 
@@ -116,10 +120,16 @@ class ScheduleRepositoryImpl @Inject constructor(
 
         val dto = updatedSchedule.toDto()
 
-        val responseDto = if (!updatedSchedule.id.isNullOrBlank()) {
-            api.updateSchedule(updatedSchedule.id, dto)
-        } else {
-            api.createSchedule(dto)
+        val responseDto = try {
+            if (!updatedSchedule.id.isNullOrBlank()) {
+                api.updateSchedule(updatedSchedule.id, dto)
+            } else {
+                api.createSchedule(dto)
+            }
+        } catch (e: Exception) {
+            scheduleDao.insertOrUpdate(updatedSchedule)
+            syncTrigger.requestSync()
+            throw e
         }
 
         val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
@@ -131,6 +141,7 @@ class ScheduleRepositoryImpl @Inject constructor(
             isSynced = true
         )
         scheduleDao.insertOrUpdate(syncedSchedule)
+        syncTrigger.requestSync()
     }
 
     override suspend fun getChangedSchedulesSince(timeStamp: Long): List<ScheduleEntity> {

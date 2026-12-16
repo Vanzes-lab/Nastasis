@@ -20,6 +20,7 @@ object NavRoutes {
     const val CLIENTS_LIST = "clients_list"
     const val MASTER_SCHEDULE_SETTINGS = "master_schedule_settings"
     const val MASTER_EXCEPTIONS = "master_exceptions"
+    const val SETTINGS = "settings"
 
     fun createBooking(date: LocalDate, time: LocalTime): String {
         return "create_booking/$date/$time"

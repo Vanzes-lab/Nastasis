@@ -1,11 +1,15 @@
 package com.nastasis.data.sync
 
+import android.util.Log
 import androidx.room.withTransaction
 import com.nastasis.data.local.AppDatabase
 import com.nastasis.data.local.dao.*
 import com.nastasis.data.remote.PocketBaseApi
 import com.nastasis.data.remote.mapper.*
+import retrofit2.HttpException
 import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,16 +27,13 @@ class SyncManager @Inject constructor(
     private val sessionManager: UserSessionManager
 ) {
 
-    /**
-     * Выполняет полный цикл синхронизации (Push локальных изменений -> Pull изменений с сервера).
-     */
     suspend fun performSync() {
         pushLocalChanges()
         pullServerChanges()
     }
 
     // ==========================================
-    // 1. PUSH: Отправка несинхронизированных локальных записей (isSynced = false)
+    // 1. PUSH: Отправка локальных изменений
     // ==========================================
 
     private suspend fun pushLocalChanges() {
@@ -48,15 +49,21 @@ class SyncManager @Inject constructor(
     private suspend fun pushMasters() {
         val unsynced = masterDao.getUnsynced()
         for (item in unsynced) {
-            val dto = item.toDto()
-            val responseDto = if (item.id.isNullOrBlank()) {
-                api.createMaster(dto)
-            } else {
-                api.updateMaster(item.id, dto)
-            }
-            val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
-            responseDto.id?.let { serverId ->
-                masterDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+            try {
+                val dto = item.toDto()
+                val responseDto = if (item.id.isNullOrBlank()) {
+                    api.createMaster(dto)
+                } else {
+                    api.updateMaster(item.id, dto)
+                }
+                val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
+                responseDto.id?.let { serverId ->
+                    masterDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+                }
+            } catch (e: HttpException) {
+                Log.e("SYNC_PUSH", "pushMasters error code=${e.code()} body=${e.response()?.errorBody()?.string()}", e)
+            } catch (e: Exception) {
+                Log.e("SYNC_PUSH", "pushMasters exception=${e.message}", e)
             }
         }
     }
@@ -64,15 +71,21 @@ class SyncManager @Inject constructor(
     private suspend fun pushClients() {
         val unsynced = clientDao.getUnsynced()
         for (item in unsynced) {
-            val dto = item.toDto()
-            val responseDto = if (item.id.isNullOrBlank()) {
-                api.createClient(dto)
-            } else {
-                api.updateClient(item.id, dto)
-            }
-            val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
-            responseDto.id?.let { serverId ->
-                clientDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+            try {
+                val dto = item.toDto()
+                val responseDto = if (item.id.isNullOrBlank()) {
+                    api.createClient(dto)
+                } else {
+                    api.updateClient(item.id, dto)
+                }
+                val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
+                responseDto.id?.let { serverId ->
+                    clientDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+                }
+            } catch (e: HttpException) {
+                Log.e("SYNC_PUSH", "pushClients error code=${e.code()} body=${e.response()?.errorBody()?.string()}", e)
+            } catch (e: Exception) {
+                Log.e("SYNC_PUSH", "pushClients exception=${e.message}", e)
             }
         }
     }
@@ -80,15 +93,21 @@ class SyncManager @Inject constructor(
     private suspend fun pushProcedures() {
         val unsynced = procedureDao.getUnsynced()
         for (item in unsynced) {
-            val dto = item.toDto()
-            val responseDto = if (item.id.isNullOrBlank()) {
-                api.createProcedure(dto)
-            } else {
-                api.updateProcedure(item.id, dto)
-            }
-            val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
-            responseDto.id?.let { serverId ->
-                procedureDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+            try {
+                val dto = item.toDto()
+                val responseDto = if (item.id.isNullOrBlank()) {
+                    api.createProcedure(dto)
+                } else {
+                    api.updateProcedure(item.id, dto)
+                }
+                val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
+                responseDto.id?.let { serverId ->
+                    procedureDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+                }
+            } catch (e: HttpException) {
+                Log.e("SYNC_PUSH", "pushProcedures error code=${e.code()} body=${e.response()?.errorBody()?.string()}", e)
+            } catch (e: Exception) {
+                Log.e("SYNC_PUSH", "pushProcedures exception=${e.message}", e)
             }
         }
     }
@@ -96,15 +115,21 @@ class SyncManager @Inject constructor(
     private suspend fun pushMasterSchedules() {
         val unsynced = masterScheduleDao.getUnsynced()
         for (item in unsynced) {
-            val dto = item.toDto()
-            val responseDto = if (item.id.isNullOrBlank()) {
-                api.createMasterSchedule(dto)
-            } else {
-                api.updateMasterSchedule(item.id, dto)
-            }
-            val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
-            responseDto.id?.let { serverId ->
-                masterScheduleDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+            try {
+                val dto = item.toDto()
+                val responseDto = if (item.id.isNullOrBlank()) {
+                    api.createMasterSchedule(dto)
+                } else {
+                    api.updateMasterSchedule(item.id, dto)
+                }
+                val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
+                responseDto.id?.let { serverId ->
+                    masterScheduleDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+                }
+            } catch (e: HttpException) {
+                Log.e("SYNC_PUSH", "pushMasterSchedules error code=${e.code()} body=${e.response()?.errorBody()?.string()}", e)
+            } catch (e: Exception) {
+                Log.e("SYNC_PUSH", "pushMasterSchedules exception=${e.message}", e)
             }
         }
     }
@@ -112,15 +137,21 @@ class SyncManager @Inject constructor(
     private suspend fun pushMasterScheduleExceptions() {
         val unsynced = masterScheduleExceptionDao.getUnsynced()
         for (item in unsynced) {
-            val dto = item.toDto()
-            val responseDto = if (item.id.isNullOrBlank()) {
-                api.createMasterScheduleException(dto)
-            } else {
-                api.updateMasterScheduleException(item.id, dto)
-            }
-            val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
-            responseDto.id?.let { serverId ->
-                masterScheduleExceptionDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+            try {
+                val dto = item.toDto()
+                val responseDto = if (item.id.isNullOrBlank()) {
+                    api.createMasterScheduleException(dto)
+                } else {
+                    api.updateMasterScheduleException(item.id, dto)
+                }
+                val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
+                responseDto.id?.let { serverId ->
+                    masterScheduleExceptionDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+                }
+            } catch (e: HttpException) {
+                Log.e("SYNC_PUSH", "pushMasterScheduleExceptions error code=${e.code()} body=${e.response()?.errorBody()?.string()}", e)
+            } catch (e: Exception) {
+                Log.e("SYNC_PUSH", "pushMasterScheduleExceptions exception=${e.message}", e)
             }
         }
     }
@@ -128,15 +159,21 @@ class SyncManager @Inject constructor(
     private suspend fun pushSchedules() {
         val unsynced = scheduleDao.getUnsynced()
         for (item in unsynced) {
-            val dto = item.toDto()
-            val responseDto = if (item.id.isNullOrBlank()) {
-                api.createSchedule(dto)
-            } else {
-                api.updateSchedule(item.id, dto)
-            }
-            val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
-            responseDto.id?.let { serverId ->
-                scheduleDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+            try {
+                val dto = item.toDto()
+                val responseDto = if (item.id.isNullOrBlank()) {
+                    api.createSchedule(dto)
+                } else {
+                    api.updateSchedule(item.id, dto)
+                }
+                val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
+                responseDto.id?.let { serverId ->
+                    scheduleDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+                }
+            } catch (e: HttpException) {
+                Log.e("SYNC_PUSH", "pushSchedules error code=${e.code()} body=${e.response()?.errorBody()?.string()}", e)
+            } catch (e: Exception) {
+                Log.e("SYNC_PUSH", "pushSchedules exception=${e.message}", e)
             }
         }
     }
@@ -144,15 +181,21 @@ class SyncManager @Inject constructor(
     private suspend fun pushRequestsToBook() {
         val unsynced = requestToBookDao.getUnsynced()
         for (item in unsynced) {
-            val dto = item.toDto()
-            val responseDto = if (item.id.isNullOrBlank()) {
-                api.createRequestToBook(dto)
-            } else {
-                api.updateRequestToBook(item.id, dto)
-            }
-            val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
-            responseDto.id?.let { serverId ->
-                requestToBookDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+            try {
+                val dto = item.toDto()
+                val responseDto = if (item.id.isNullOrBlank()) {
+                    api.createRequestToBook(dto)
+                } else {
+                    api.updateRequestToBook(item.id, dto)
+                }
+                val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
+                responseDto.id?.let { serverId ->
+                    requestToBookDao.updateServerSyncInfo(item.uuid, serverId, serverTimeStamp)
+                }
+            } catch (e: HttpException) {
+                Log.e("SYNC_PUSH", "pushRequestsToBook error code=${e.code()} body=${e.response()?.errorBody()?.string()}", e)
+            } catch (e: Exception) {
+                Log.e("SYNC_PUSH", "pushRequestsToBook exception=${e.message}", e)
             }
         }
     }
@@ -183,7 +226,8 @@ class SyncManager @Inject constructor(
 
     private fun formatFilterTime(epochMs: Long): String {
         val instant = Instant.ofEpochMilli(epochMs)
-        return instant.toString().replace("T", " ")
+        val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
+        return formatter.format(instant)
     }
 
     private suspend fun pullMasters(session: UserSession) {

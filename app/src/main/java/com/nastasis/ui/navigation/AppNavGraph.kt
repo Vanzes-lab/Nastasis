@@ -32,6 +32,7 @@ import com.nastasis.ui.requests.ClientRequestsScreen
 import com.nastasis.ui.requests.MasterRequestsScreen
 import com.nastasis.ui.schedule.MasterExceptionsScreen
 import com.nastasis.ui.schedule.MasterScheduleSettingsScreen
+import com.nastasis.ui.settings.SettingsScreen
 
 @Composable
 fun AppNavGraph(
@@ -121,8 +122,7 @@ fun AppNavGraph(
 
         composable(NavRoutes.CLIENT_NOT_LINKED) {
             ClientNotLinkedScreen(
-                onLogoutClick = {
-                    authViewModel.logout()
+                onLoggedOut = {
                     navController.navigate(NavRoutes.WELCOME) {
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
@@ -190,6 +190,14 @@ fun AppNavGraph(
 
         composable(NavRoutes.MASTER_EXCEPTIONS) {
             MasterExceptionsScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(NavRoutes.SETTINGS) {
+            SettingsScreen(
                 onNavigateBack = {
                     navController.popBackStack()
                 }

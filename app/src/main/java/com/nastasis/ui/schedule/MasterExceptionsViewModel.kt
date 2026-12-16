@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.nastasis.data.local.dao.MasterScheduleExceptionDao
 import com.nastasis.data.local.entity.MasterScheduleExceptionEntity
 import com.nastasis.data.sync.SessionState
+import com.nastasis.data.sync.SyncTrigger
 import com.nastasis.data.sync.UserSessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,7 +20,8 @@ import javax.inject.Inject
 @HiltViewModel
 class MasterExceptionsViewModel @Inject constructor(
     private val sessionManager: UserSessionManager,
-    private val exceptionDao: MasterScheduleExceptionDao
+    private val exceptionDao: MasterScheduleExceptionDao,
+    private val syncTrigger: SyncTrigger
 ) : ViewModel() {
 
     private val masterUuidFlow: Flow<String> = sessionManager.sessionState
@@ -52,12 +54,14 @@ class MasterExceptionsViewModel @Inject constructor(
                 isSynced = false
             )
             exceptionDao.insertOrUpdate(exception)
+            syncTrigger.requestSync()
         }
     }
 
     fun deleteException(exception: MasterScheduleExceptionEntity) {
         viewModelScope.launch {
             exceptionDao.softDeleteByUuid(exception.uuid)
+            syncTrigger.requestSync()
         }
     }
 }

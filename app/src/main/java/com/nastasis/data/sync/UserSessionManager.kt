@@ -1,17 +1,22 @@
 package com.nastasis.data.sync
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.nastasis.data.local.AppDatabase
+import com.nastasis.data.remote.token.TokenManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,16 +42,14 @@ sealed interface SessionState {
 @Singleton
 class UserSessionManager @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val db: AppDatabase
+    private val db: AppDatabase,
+    private val tokenManager: TokenManager
 ) {
     private val userRoleKey = stringPreferencesKey("user_role")
     private val userUuidKey = stringPreferencesKey("user_uuid")
     private val masterUuidKey = stringPreferencesKey("master_uuid")
     private val authUserIdKey = stringPreferencesKey("auth_user_id")
 
-    /**
-     * Поток состояния сессии (Loading -> Authenticated или Unauthenticated)
-     */
     val sessionState: Flow<SessionState> = context.dataStore.data
         .map { prefs ->
             val roleStr = prefs[userRoleKey]
@@ -94,13 +97,15 @@ class UserSessionManager @Inject constructor(
         return if (state is SessionState.Authenticated) state.session else null
     }
 
-    /**
-     * Очищает сессию в DataStore и очищает таблицы базы данных без удаления зашифрованного файла базы
-     */
     suspend fun logout() {
-        context.dataStore.edit { prefs ->
-            prefs.clear()
+        withContext(Dispatchers.IO + NonCancellable) {
+            try {
+                tokenManager.clearToken()
+                context.dataStore.edit { it.clear() }
+                db.clearAllTables()
+            } catch (e: Exception) {
+                Log.e("LOGOUT", "logout error", e)
+            }
         }
-        db.clearAllTables()
     }
 }

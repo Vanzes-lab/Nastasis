@@ -13,6 +13,7 @@ import com.nastasis.data.local.entity.RequestToBookEntity
 import com.nastasis.data.local.entity.ScheduleEntity
 import com.nastasis.data.repository.ScheduleRepository
 import com.nastasis.data.sync.SessionState
+import com.nastasis.data.sync.SyncTrigger
 import com.nastasis.data.sync.UserRole
 import com.nastasis.data.sync.UserSessionManager
 import com.nastasis.ui.requests.model.ChatAction
@@ -49,7 +50,8 @@ class ChatViewModel @Inject constructor(
     private val masterDao: MasterDao,
     private val procedureDao: ProcedureDao,
     private val scheduleDao: ScheduleDao,
-    private val scheduleRepository: ScheduleRepository
+    private val scheduleRepository: ScheduleRepository,
+    private val syncTrigger: SyncTrigger
 ) : ViewModel() {
 
     val requestUuid: String = checkNotNull(savedStateHandle["requestUuid"])
@@ -206,7 +208,7 @@ class ChatViewModel @Inject constructor(
                         timeStamp = System.currentTimeMillis(),
                         isSynced = false
                     )
-                    scheduleDao.insertOrUpdate(newSchedule)
+                    scheduleRepository.saveSchedule(newSchedule)
 
                     requestToBookDao.updateStatus(rootRequest.uuid, "Accepted", null)
 
@@ -266,5 +268,6 @@ class ChatViewModel @Inject constructor(
             isSynced = false
         )
         requestToBookDao.insertOrUpdate(reply)
+        syncTrigger.requestSync()
     }
 }

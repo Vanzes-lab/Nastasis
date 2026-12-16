@@ -1,11 +1,18 @@
 package com.nastasis.ui.auth
 
+import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nastasis.data.repository.AuthRepository
 import com.nastasis.data.repository.EmailAlreadyRegisteredException
+import com.nastasis.data.repository.InvalidCredentialsException
+import com.nastasis.data.repository.MasterBlockedException
+import com.nastasis.data.repository.MasterNotAuthorizedException
+import com.nastasis.data.sync.SyncTrigger
 import com.nastasis.data.sync.UserRole
 import com.nastasis.data.sync.UserSessionManager
+import com.nastasis.data.remote.token.TokenManager
+import com.nastasis.ui.util.PhoneUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
@@ -20,6 +27,7 @@ sealed interface AuthEvent {
     object NavigateToClientCalendar : AuthEvent
     object NavigateToClientNotLinked : AuthEvent
     object NavigateToRegisterMaster : AuthEvent
+    object NavigateToWelcome : AuthEvent
     object ShowClientCannotRegisterDialog : AuthEvent
 }
 
@@ -38,7 +46,9 @@ data class AuthUiState(
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val authRepository: AuthRepository,
-    private val sessionManager: UserSessionManager
+    private val sessionManager: UserSessionManager,
+    private val tokenManager: TokenManager,
+    private val syncTrigger: SyncTrigger
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -60,23 +70,30 @@ class AuthViewModel @Inject constructor(
     fun onPasswordConfirmChange(confirm: String) { _uiState.update { it.copy(passwordConfirm = confirm, error = null) } }
     fun onFirstNameChange(name: String) { _uiState.update { it.copy(firstName = name, error = null) } }
     fun onLastNameChange(name: String) { _uiState.update { it.copy(lastName = name, error = null) } }
-    fun onPhoneChange(phone: String) { _uiState.update { it.copy(phone = phone, error = null) } }
+
+    fun onPhoneChange(phoneInput: String) {
+        val formatted = PhoneUtils.formatPhone(phoneInput)
+        _uiState.update { it.copy(phone = formatted, error = null) }
+    }
+
     fun onDescriptionChange(desc: String) { _uiState.update { it.copy(description = desc, error = null) } }
 
     fun isLoginValid(): Boolean {
         val state = _uiState.value
-        return state.email.contains("@") && state.password.length >= MIN_PASSWORD_LENGTH
+        val isEmailValid = state.email.isNotBlank() && Patterns.EMAIL_ADDRESS.matcher(state.email.trim()).matches()
+        return isEmailValid && state.password.length >= MIN_PASSWORD_LENGTH
     }
 
     fun isRegisterValid(): Boolean {
         val state = _uiState.value
-        val cleanPhone = state.phone.replace(Regex("[^0-9]"), "")
-        return state.email.contains("@") &&
+        val isEmailValid = state.email.isNotBlank() && Patterns.EMAIL_ADDRESS.matcher(state.email.trim()).matches()
+        val cleanPhone10 = PhoneUtils.getClean10Digits(state.phone)
+        return isEmailValid &&
                 state.password.length >= MIN_PASSWORD_LENGTH &&
                 state.passwordConfirm == state.password &&
                 state.firstName.isNotBlank() &&
                 state.lastName.isNotBlank() &&
-                cleanPhone.length >= 10
+                cleanPhone10.length == 10
     }
 
     fun login() {
@@ -99,17 +116,26 @@ class AuthViewModel @Inject constructor(
                             masterUuid = master.uuid,
                             authUserId = master.uuid
                         )
+                        syncTrigger.requestSync()
                         _uiState.update { it.copy(isLoading = false) }
                         _events.send(AuthEvent.NavigateToMasterCalendar)
                     }
                     .onFailure { exception ->
-                        _uiState.update { it.copy(isLoading = false, error = exception.localizedMessage ?: "Ошибка входа мастера") }
+                        val errorMessage = when (exception) {
+                            is InvalidCredentialsException -> "Неправильный логин / пароль"
+                            is MasterNotAuthorizedException -> "Вы не авторизованы как мастер"
+                            is MasterBlockedException -> "Ваш аккаунт заблокирован"
+                            is HttpException -> if (exception.code() == 400) "Неправильный логин / пароль" else exception.localizedMessage ?: "Ошибка входа мастера"
+                            else -> exception.localizedMessage ?: "Ошибка входа мастера"
+                        }
+                        _uiState.update { it.copy(isLoading = false, error = errorMessage) }
                     }
             } else {
                 authRepository.loginClient(email, password)
                     .onSuccess { client ->
                         _uiState.update { it.copy(isLoading = false) }
                         if (client == null) {
+                            tokenManager.clearToken()
                             _events.send(AuthEvent.NavigateToClientNotLinked)
                         } else {
                             sessionManager.saveSession(
@@ -118,11 +144,17 @@ class AuthViewModel @Inject constructor(
                                 masterUuid = client.masterUuid,
                                 authUserId = client.uuid
                             )
+                            syncTrigger.requestSync()
                             _events.send(AuthEvent.NavigateToClientCalendar)
                         }
                     }
                     .onFailure { exception ->
-                        _uiState.update { it.copy(isLoading = false, error = exception.localizedMessage ?: "Ошибка входа клиента") }
+                        val errorMessage = when (exception) {
+                            is InvalidCredentialsException -> "Неправильный логин / пароль"
+                            is HttpException -> if (exception.code() == 400) "Неправильный логин / пароль" else exception.localizedMessage ?: "Ошибка входа клиента"
+                            else -> exception.localizedMessage ?: "Ошибка входа клиента"
+                        }
+                        _uiState.update { it.copy(isLoading = false, error = errorMessage) }
                     }
             }
         }
@@ -149,13 +181,14 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             val state = _uiState.value
+            val canonicalPhone = PhoneUtils.toCanonicalDbPhone(state.phone)
 
             authRepository.registerMaster(
                 email = state.email.trim(),
                 password = state.password.trim(),
                 firstName = state.firstName.trim(),
                 lastName = state.lastName.trim(),
-                phone = state.phone.trim()
+                phone = canonicalPhone
             ).onSuccess { master ->
                 sessionManager.saveSession(
                     userRole = UserRole.MASTER,
@@ -163,11 +196,13 @@ class AuthViewModel @Inject constructor(
                     masterUuid = master.uuid,
                     authUserId = master.uuid
                 )
+                syncTrigger.requestSync()
                 _uiState.update { it.copy(isLoading = false) }
                 _events.send(AuthEvent.NavigateToMasterCalendar)
             }.onFailure { exception ->
                 val errorMessage = when (exception) {
                     is EmailAlreadyRegisteredException -> "Такая почта уже зарегистрирована. Войдите или используйте другой email."
+                    is InvalidCredentialsException -> "Неправильный логин / пароль"
                     is HttpException -> {
                         if (exception.code() == 400) {
                             "Такая почта уже зарегистрирована. Войдите или используйте другой email."
@@ -186,6 +221,7 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             sessionManager.logout()
             _uiState.value = AuthUiState()
+            _events.send(AuthEvent.NavigateToWelcome)
         }
     }
 }

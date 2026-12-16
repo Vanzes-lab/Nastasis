@@ -9,9 +9,10 @@ import com.nastasis.data.local.dao.ClientDao
 import com.nastasis.data.local.dao.MasterDao
 import com.nastasis.data.local.dao.RequestToBookDao
 import com.nastasis.data.local.entity.RequestToBookEntity
-import com.nastasis.data.sync.SessionState
+import com.nastasis.data.sync.SyncTrigger
 import com.nastasis.data.sync.UserSessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -28,13 +29,15 @@ data class ClientRequestBookingUiState(
     val whatsAppIntent: Intent? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ClientRequestBookingViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val sessionManager: UserSessionManager,
     private val masterDao: MasterDao,
     private val clientDao: ClientDao,
-    private val requestToBookDao: RequestToBookDao
+    private val requestToBookDao: RequestToBookDao,
+    private val syncTrigger: SyncTrigger
 ) : ViewModel() {
 
     val date: LocalDate = LocalDate.parse(savedStateHandle.get<String>("date") ?: LocalDate.now().toString())
@@ -72,8 +75,8 @@ class ClientRequestBookingViewModel @Inject constructor(
                 isSynced = false
             )
             requestToBookDao.insertOrUpdate(requestEntity)
+            syncTrigger.requestSync()
 
-            // Подготовка WhatsApp сообщения мастеру
             val client = clientDao.getByUuid(clientUuid)
             val master = masterDao.getByUuid(masterUuid)
             val clientName = if (client != null) "${client.firstName} ${client.lastName}".trim() else "Клиент"
@@ -118,6 +121,7 @@ class ClientRequestBookingViewModel @Inject constructor(
                         isSynced = false
                     )
                     requestToBookDao.insertOrUpdate(draftEntity)
+                    syncTrigger.requestSync()
                 }
             }
 
