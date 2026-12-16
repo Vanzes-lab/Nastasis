@@ -52,9 +52,17 @@ class SyncManager @Inject constructor(
             try {
                 val dto = item.toDto()
                 val responseDto = if (item.id.isNullOrBlank()) {
-                    api.createMaster(dto)
+                    api.createMaster(dto.copy(id = null))
                 } else {
-                    api.updateMaster(item.id, dto)
+                    try {
+                        api.updateMaster(item.id, dto)
+                    } catch (e: HttpException) {
+                        if (e.code() == 404) {
+                            api.createMaster(dto.copy(id = null))
+                        } else {
+                            throw e
+                        }
+                    }
                 }
                 val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
                 responseDto.id?.let { serverId ->
@@ -74,9 +82,17 @@ class SyncManager @Inject constructor(
             try {
                 val dto = item.toDto()
                 val responseDto = if (item.id.isNullOrBlank()) {
-                    api.createClient(dto)
+                    api.createClient(dto.copy(id = null))
                 } else {
-                    api.updateClient(item.id, dto)
+                    try {
+                        api.updateClient(item.id, dto)
+                    } catch (e: HttpException) {
+                        if (e.code() == 404) {
+                            api.createClient(dto.copy(id = null))
+                        } else {
+                            throw e
+                        }
+                    }
                 }
                 val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
                 responseDto.id?.let { serverId ->
@@ -96,9 +112,17 @@ class SyncManager @Inject constructor(
             try {
                 val dto = item.toDto()
                 val responseDto = if (item.id.isNullOrBlank()) {
-                    api.createProcedure(dto)
+                    api.createProcedure(dto.copy(id = null))
                 } else {
-                    api.updateProcedure(item.id, dto)
+                    try {
+                        api.updateProcedure(item.id, dto)
+                    } catch (e: HttpException) {
+                        if (e.code() == 404) {
+                            api.createProcedure(dto.copy(id = null))
+                        } else {
+                            throw e
+                        }
+                    }
                 }
                 val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
                 responseDto.id?.let { serverId ->
@@ -118,9 +142,17 @@ class SyncManager @Inject constructor(
             try {
                 val dto = item.toDto()
                 val responseDto = if (item.id.isNullOrBlank()) {
-                    api.createMasterSchedule(dto)
+                    api.createMasterSchedule(dto.copy(id = null))
                 } else {
-                    api.updateMasterSchedule(item.id, dto)
+                    try {
+                        api.updateMasterSchedule(item.id, dto)
+                    } catch (e: HttpException) {
+                        if (e.code() == 404) {
+                            api.createMasterSchedule(dto.copy(id = null))
+                        } else {
+                            throw e
+                        }
+                    }
                 }
                 val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
                 responseDto.id?.let { serverId ->
@@ -140,9 +172,17 @@ class SyncManager @Inject constructor(
             try {
                 val dto = item.toDto()
                 val responseDto = if (item.id.isNullOrBlank()) {
-                    api.createMasterScheduleException(dto)
+                    api.createMasterScheduleException(dto.copy(id = null))
                 } else {
-                    api.updateMasterScheduleException(item.id, dto)
+                    try {
+                        api.updateMasterScheduleException(item.id, dto)
+                    } catch (e: HttpException) {
+                        if (e.code() == 404) {
+                            api.createMasterScheduleException(dto.copy(id = null))
+                        } else {
+                            throw e
+                        }
+                    }
                 }
                 val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
                 responseDto.id?.let { serverId ->
@@ -162,9 +202,17 @@ class SyncManager @Inject constructor(
             try {
                 val dto = item.toDto()
                 val responseDto = if (item.id.isNullOrBlank()) {
-                    api.createSchedule(dto)
+                    api.createSchedule(dto.copy(id = null))
                 } else {
-                    api.updateSchedule(item.id, dto)
+                    try {
+                        api.updateSchedule(item.id, dto)
+                    } catch (e: HttpException) {
+                        if (e.code() == 404) {
+                            api.createSchedule(dto.copy(id = null))
+                        } else {
+                            throw e
+                        }
+                    }
                 }
                 val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
                 responseDto.id?.let { serverId ->
@@ -184,9 +232,17 @@ class SyncManager @Inject constructor(
             try {
                 val dto = item.toDto()
                 val responseDto = if (item.id.isNullOrBlank()) {
-                    api.createRequestToBook(dto)
+                    api.createRequestToBook(dto.copy(id = null))
                 } else {
-                    api.updateRequestToBook(item.id, dto)
+                    try {
+                        api.updateRequestToBook(item.id, dto)
+                    } catch (e: HttpException) {
+                        if (e.code() == 404) {
+                            api.createRequestToBook(dto.copy(id = null))
+                        } else {
+                            throw e
+                        }
+                    }
                 }
                 val serverTimeStamp = parseIsoToEpochMs(responseDto.updated)
                 responseDto.id?.let { serverId ->
@@ -201,20 +257,12 @@ class SyncManager @Inject constructor(
     }
 
     // ==========================================
-    // 2. PULL: Загрузка изменений с сервера (строгий порядок для соблюдения ForeignKeys Room)
+    // 2. PULL: Загрузка изменений с сервера
     // ==========================================
 
     private suspend fun pullServerChanges() {
         val session = sessionManager.getCurrentSession() ?: return
 
-        // Порядок PULL строго обязателен для ForeignKeys в Room:
-        // 1. masters
-        // 2. clients
-        // 3. procedures
-        // 4. master_schedules
-        // 5. master_schedule_exceptions
-        // 6. schedules
-        // 7. requests_to_book
         pullMasters(session)
         pullClients(session)
         pullProcedures(session)
@@ -431,6 +479,40 @@ class SyncManager @Inject constructor(
 
             db.withTransaction {
                 for (dto in response.items) {
+                    // Защита от SQLite ForeignKey constraint violation
+                    var hasClient = (clientDao.getByUuid(dto.clientUuid) != null)
+                    if (!hasClient) {
+                        val clientServerRes = try {
+                            api.getClientByEmailOrUuid("uuid='${dto.clientUuid}'")
+                        } catch (e: Exception) {
+                            null
+                        }
+                        val clientDto = clientServerRes?.items?.firstOrNull()
+                        if (clientDto != null) {
+                            clientDao.insertOrUpdate(clientDto.toEntity().copy(id = clientDto.id, uuid = clientDto.uuid, isSynced = true))
+                            hasClient = true
+                        }
+                    }
+
+                    var hasMaster = (masterDao.getByUuid(dto.masterUuid) != null)
+                    if (!hasMaster) {
+                        val masterServerRes = try {
+                            api.getMasterByUuid("uuid='${dto.masterUuid}'")
+                        } catch (e: Exception) {
+                            null
+                        }
+                        val masterDto = masterServerRes?.items?.firstOrNull()
+                        if (masterDto != null) {
+                            masterDao.insertOrUpdate(masterDto.toEntity().copy(id = masterDto.id, uuid = masterDto.uuid, isSynced = true))
+                            hasMaster = true
+                        }
+                    }
+
+                    if (!hasClient || !hasMaster) {
+                        Log.w("SYNC_PULL", "Skip schedule ${dto.uuid}: client ${dto.clientUuid} or master ${dto.masterUuid} not found")
+                        continue
+                    }
+
                     val serverTimeStamp = parseIsoToEpochMs(dto.updated)
                     val local = scheduleDao.getByUuid(dto.uuid)
                     if (local == null || serverTimeStamp > local.timeStamp) {

@@ -9,41 +9,24 @@
     <option name="autoReloadType" value="NONE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="567b7382-7b31-4771-9e34-50d18696784e" name="Changes" comment="Nastasis Alpha 1.3">
+    <list default="true" id="567b7382-7b31-4771-9e34-50d18696784e" name="Changes" comment="Nastasis Alpha 1.5 Перед изменением структуры">
+      <change beforePath="$PROJECT_DIR$/.gradle/9.9.3/executionHistory/executionHistory.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/9.9.3/executionHistory/executionHistory.bin" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.gradle/9.9.3/executionHistory/executionHistory.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/9.9.3/executionHistory/executionHistory.lock" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.gradle/9.9.3/fileHashes/fileHashes.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/9.9.3/fileHashes/fileHashes.bin" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.gradle/9.9.3/fileHashes/fileHashes.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/9.9.3/fileHashes/fileHashes.lock" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.gradle/9.9.3/fileHashes/resourceHashesCache.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/9.9.3/fileHashes/resourceHashesCache.bin" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.gradle/buildOutputCleanup/buildOutputCleanup.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/buildOutputCleanup/buildOutputCleanup.lock" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/deploymentTargetSelector.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/deploymentTargetSelector.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/app/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/AppDatabase.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/AppDatabase.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/di/DatabaseModule.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/di/DatabaseModule.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/remote/PocketBaseApi.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/remote/PocketBaseApi.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/remote/interceptor/AuthInterceptor.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/remote/interceptor/AuthInterceptor.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/ClientDao.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/ClientDao.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/MasterDao.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/MasterDao.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/MasterScheduleDao.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/MasterScheduleDao.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/MasterScheduleExceptionDao.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/MasterScheduleExceptionDao.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/ProcedureDao.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/ProcedureDao.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/RequestToBookDao.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/RequestToBookDao.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/ScheduleDao.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/local/dao/ScheduleDao.kt" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/repository/AuthRepositoryImpl.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/repository/AuthRepositoryImpl.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/repository/ScheduleRepositoryImpl.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/repository/ScheduleRepositoryImpl.kt" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/SyncManager.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/SyncManager.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/SyncScheduler.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/SyncScheduler.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/SyncStatusManager.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/SyncStatusManager.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/SyncWorker.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/SyncWorker.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/UserSessionManager.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/data/sync/UserSessionManager.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/auth/AuthViewModel.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/auth/AuthViewModel.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/auth/ClientNotLinkedScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/auth/ClientNotLinkedScreen.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/auth/WelcomeScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/auth/WelcomeScreen.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/booking/ClientRequestBookingViewModel.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/booking/ClientRequestBookingViewModel.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/chat/ChatViewModel.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/chat/ChatViewModel.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/client/CreateClientScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/client/CreateClientScreen.kt" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/client/CreateClientViewModel.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/client/CreateClientViewModel.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/component/AppScaffold.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/component/AppScaffold.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/navigation/AppNavGraph.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/navigation/AppNavGraph.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/navigation/NavRoutes.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/navigation/NavRoutes.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/procedure/ProceduresViewModel.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/procedure/ProceduresViewModel.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/schedule/MasterExceptionsViewModel.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/schedule/MasterExceptionsViewModel.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/schedule/MasterScheduleViewModel.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/nastasis/ui/schedule/MasterScheduleViewModel.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/build/reports/problems/problems-report.html" beforeDir="false" afterPath="$PROJECT_DIR$/build/reports/problems/problems-report.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -232,7 +215,9 @@
     <MESSAGE value="Nastasis Alpha 1.1 перед сборкой" />
     <MESSAGE value="Nastasis Alpha 1.2 запустилось!" />
     <MESSAGE value="Nastasis Alpha 1.3" />
-    <option name="LAST_COMMIT_MESSAGE" value="Nastasis Alpha 1.3" />
+    <MESSAGE value="Nastasis Alpha 1.4" />
+    <MESSAGE value="Nastasis Alpha 1.5 Перед изменением структуры" />
+    <option name="LAST_COMMIT_MESSAGE" value="Nastasis Alpha 1.5 Перед изменением структуры" />
   </component>
   <component name="play_dynamic_filters_status">
     <option name="appIdToCheckInfo">

@@ -73,7 +73,7 @@ class CreateClientViewModel @Inject constructor(
                 .onSuccess { authUserId ->
                     val client = ClientEntity(
                         uuid = authUserId,
-                        id = authUserId,
+                        id = null,
                         masterUuid = masterUuid,
                         email = state.email.trim(),
                         firstName = state.firstName.trim(),

@@ -18,7 +18,7 @@ interface ProcedureDao {
     @Query("SELECT * FROM procedures WHERE isDeleted = 0")
     fun getAllActive(): Flow<List<ProcedureEntity>>
 
-    @Query("SELECT * FROM procedures WHERE masterUuid = :masterUuid AND isDeleted = 0")
+    @Query("SELECT * FROM procedures WHERE masterUuid = :masterUuid AND isDeleted = 0 ORDER BY name")
     fun getActiveByMasterUuid(masterUuid: String): Flow<List<ProcedureEntity>>
 
     @Query("SELECT * FROM procedures WHERE uuid = :uuid AND isDeleted = 0")
@@ -30,7 +30,7 @@ interface ProcedureDao {
     @Query("SELECT * FROM procedures WHERE timeStamp > :timeStamp")
     suspend fun getUpdatedSince(timeStamp: Long): List<ProcedureEntity>
 
-    @Query("SELECT MAX(timeStamp) FROM procedures")
+    @Query("SELECT MAX(timeStamp) FROM procedures WHERE isSynced = 1")
     suspend fun getMaxTimeStamp(): Long?
 
     @Query("SELECT * FROM procedures WHERE isSynced = 0")

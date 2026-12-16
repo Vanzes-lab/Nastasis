@@ -10,27 +10,27 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface MasterScheduleDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertOrUpdate(schedule: MasterScheduleEntity)
+    suspend fun insertOrUpdate(masterSchedule: MasterScheduleEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertOrUpdateAll(schedules: List<MasterScheduleEntity>)
+    suspend fun insertOrUpdateAll(masterSchedules: List<MasterScheduleEntity>)
 
     @Query("SELECT * FROM master_schedules WHERE isDeleted = 0")
     fun getAllActive(): Flow<List<MasterScheduleEntity>>
 
-    @Query("SELECT * FROM master_schedules WHERE masterUuid = :masterUuid AND isDeleted = 0")
+    @Query("SELECT * FROM master_schedules WHERE masterUuid = :masterUuid AND isDeleted = 0 ORDER BY dayOfWeek")
     fun getActiveByMasterUuid(masterUuid: String): Flow<List<MasterScheduleEntity>>
-
-    @Query("SELECT * FROM master_schedules WHERE masterUuid = :masterUuid AND dayOfWeek = :dayOfWeek AND isDeleted = 0")
-    suspend fun getByMasterAndDay(masterUuid: String, dayOfWeek: Int): MasterScheduleEntity?
 
     @Query("SELECT * FROM master_schedules WHERE uuid = :uuid AND isDeleted = 0")
     suspend fun getByUuid(uuid: String): MasterScheduleEntity?
 
+    @Query("SELECT * FROM master_schedules WHERE id = :id AND isDeleted = 0")
+    suspend fun getByServerId(id: String): MasterScheduleEntity?
+
     @Query("SELECT * FROM master_schedules WHERE timeStamp > :timeStamp")
     suspend fun getUpdatedSince(timeStamp: Long): List<MasterScheduleEntity>
 
-    @Query("SELECT MAX(timeStamp) FROM master_schedules")
+    @Query("SELECT MAX(timeStamp) FROM master_schedules WHERE isSynced = 1")
     suspend fun getMaxTimeStamp(): Long?
 
     @Query("SELECT * FROM master_schedules WHERE isSynced = 0")

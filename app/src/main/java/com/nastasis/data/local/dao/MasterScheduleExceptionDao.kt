@@ -5,7 +5,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.nastasis.data.local.entity.MasterScheduleExceptionEntity
-import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -19,19 +18,19 @@ interface MasterScheduleExceptionDao {
     @Query("SELECT * FROM master_schedule_exceptions WHERE isDeleted = 0")
     fun getAllActive(): Flow<List<MasterScheduleExceptionEntity>>
 
-    @Query("SELECT * FROM master_schedule_exceptions WHERE masterUuid = :masterUuid AND isDeleted = 0")
+    @Query("SELECT * FROM master_schedule_exceptions WHERE masterUuid = :masterUuid AND isDeleted = 0 ORDER BY exceptionDate")
     fun getActiveByMasterUuid(masterUuid: String): Flow<List<MasterScheduleExceptionEntity>>
-
-    @Query("SELECT * FROM master_schedule_exceptions WHERE masterUuid = :masterUuid AND exceptionDate = :date AND isDeleted = 0")
-    suspend fun getByMasterAndDate(masterUuid: String, date: LocalDate): MasterScheduleExceptionEntity?
 
     @Query("SELECT * FROM master_schedule_exceptions WHERE uuid = :uuid AND isDeleted = 0")
     suspend fun getByUuid(uuid: String): MasterScheduleExceptionEntity?
 
+    @Query("SELECT * FROM master_schedule_exceptions WHERE id = :id AND isDeleted = 0")
+    suspend fun getByServerId(id: String): MasterScheduleExceptionEntity?
+
     @Query("SELECT * FROM master_schedule_exceptions WHERE timeStamp > :timeStamp")
     suspend fun getUpdatedSince(timeStamp: Long): List<MasterScheduleExceptionEntity>
 
-    @Query("SELECT MAX(timeStamp) FROM master_schedule_exceptions")
+    @Query("SELECT MAX(timeStamp) FROM master_schedule_exceptions WHERE isSynced = 1")
     suspend fun getMaxTimeStamp(): Long?
 
     @Query("SELECT * FROM master_schedule_exceptions WHERE isSynced = 0")

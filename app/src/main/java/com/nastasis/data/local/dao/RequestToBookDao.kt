@@ -42,7 +42,7 @@ interface RequestToBookDao {
     @Query("SELECT * FROM requests_to_book WHERE timeStamp > :timeStamp")
     suspend fun getUpdatedSince(timeStamp: Long): List<RequestToBookEntity>
 
-    @Query("SELECT MAX(timeStamp) FROM requests_to_book")
+    @Query("SELECT MAX(timeStamp) FROM requests_to_book WHERE isSynced = 1")
     suspend fun getMaxTimeStamp(): Long?
 
     @Query("SELECT * FROM requests_to_book WHERE isSynced = 0")

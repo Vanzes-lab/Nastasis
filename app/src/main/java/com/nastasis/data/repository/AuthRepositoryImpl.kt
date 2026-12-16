@@ -7,7 +7,6 @@ import com.nastasis.data.local.entity.MasterEntity
 import com.nastasis.data.remote.PocketBaseApi
 import com.nastasis.data.remote.dto.CreateUserRequest
 import com.nastasis.data.remote.dto.MasterDto
-import com.nastasis.data.remote.dto.ClientDto
 import com.nastasis.data.remote.dto.PasswordAuthRequest
 import com.nastasis.data.remote.mapper.parseIsoToEpochMs
 import com.nastasis.data.remote.mapper.toEntity
@@ -179,6 +178,7 @@ class AuthRepositoryImpl @Inject constructor(
                     val masterEntity = masterDto.toEntity().copy(
                         id = masterDto.id,
                         uuid = masterDto.uuid,
+                        timeStamp = parseIsoToEpochMs(masterDto.updated),
                         isSynced = true
                     )
                     masterDao.insertOrUpdate(masterEntity)
@@ -189,6 +189,7 @@ class AuthRepositoryImpl @Inject constructor(
                 id = serverClientDto.id,
                 uuid = serverClientDto.uuid,
                 masterUuid = masterUuid,
+                timeStamp = parseIsoToEpochMs(serverClientDto.updated),
                 isSynced = true
             )
             clientDao.insertOrUpdate(clientEntity)
@@ -223,7 +224,6 @@ class AuthRepositoryImpl @Inject constructor(
             }
             throw e
         }
-        syncTrigger.requestSync()
         userRecord.id
     }
 
@@ -234,12 +234,10 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun registerOrUpdateMaster(master: MasterEntity) {
         masterDao.insertOrUpdate(master.copy(timeStamp = System.currentTimeMillis()))
-        syncTrigger.requestSync()
     }
 
     override suspend fun registerOrUpdateClient(client: ClientEntity) {
         clientDao.insertOrUpdate(client.copy(timeStamp = System.currentTimeMillis()))
-        syncTrigger.requestSync()
     }
 
     override suspend fun getChangedMastersSince(timeStamp: Long): List<MasterEntity> = masterDao.getUpdatedSince(timeStamp)

@@ -18,22 +18,22 @@ interface ClientDao {
     @Query("SELECT * FROM clients WHERE isDeleted = 0")
     fun getAllActive(): Flow<List<ClientEntity>>
 
-    @Query("SELECT * FROM clients WHERE masterUuid = :masterUuid AND isDeleted = 0")
+    @Query("SELECT * FROM clients WHERE masterUuid = :masterUuid AND isDeleted = 0 ORDER BY firstName, lastName")
     fun getActiveByMasterUuid(masterUuid: String): Flow<List<ClientEntity>>
 
     @Query("SELECT * FROM clients WHERE uuid = :uuid AND isDeleted = 0")
     suspend fun getByUuid(uuid: String): ClientEntity?
 
-    @Query("SELECT * FROM clients WHERE id = :id AND isDeleted = 0")
-    suspend fun getByServerId(id: String): ClientEntity?
-
     @Query("SELECT * FROM clients WHERE email = :email AND isDeleted = 0")
     suspend fun getByEmail(email: String): ClientEntity?
+
+    @Query("SELECT * FROM clients WHERE id = :id AND isDeleted = 0")
+    suspend fun getByServerId(id: String): ClientEntity?
 
     @Query("SELECT * FROM clients WHERE timeStamp > :timeStamp")
     suspend fun getUpdatedSince(timeStamp: Long): List<ClientEntity>
 
-    @Query("SELECT MAX(timeStamp) FROM clients")
+    @Query("SELECT MAX(timeStamp) FROM clients WHERE isSynced = 1")
     suspend fun getMaxTimeStamp(): Long?
 
     @Query("SELECT * FROM clients WHERE isSynced = 0")

@@ -21,16 +21,16 @@ interface MasterDao {
     @Query("SELECT * FROM masters WHERE uuid = :uuid AND isDeleted = 0")
     suspend fun getByUuid(uuid: String): MasterEntity?
 
-    @Query("SELECT * FROM masters WHERE id = :id AND isDeleted = 0")
-    suspend fun getByServerId(id: String): MasterEntity?
-
     @Query("SELECT * FROM masters WHERE email = :email AND isDeleted = 0")
     suspend fun getByEmail(email: String): MasterEntity?
+
+    @Query("SELECT * FROM masters WHERE id = :id AND isDeleted = 0")
+    suspend fun getByServerId(id: String): MasterEntity?
 
     @Query("SELECT * FROM masters WHERE timeStamp > :timeStamp")
     suspend fun getUpdatedSince(timeStamp: Long): List<MasterEntity>
 
-    @Query("SELECT MAX(timeStamp) FROM masters")
+    @Query("SELECT MAX(timeStamp) FROM masters WHERE isSynced = 1")
     suspend fun getMaxTimeStamp(): Long?
 
     @Query("SELECT * FROM masters WHERE isSynced = 0")
